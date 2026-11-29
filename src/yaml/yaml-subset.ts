@@ -7,32 +7,32 @@ import { FlowDepth } from './flow-depth';
 import { YamlSubsetError } from './yaml-subset.error';
 
 /**
- * Разбор подмножества YAML, которым пишутся lock-файл и настройки pnpm:
- * блочные отображения и последовательности, flow-отображения и -списки в одну
- * строку, строки в кавычках, блочные скаляры `|`/`>` (с индикаторами
- * сохранения и отступа — так сериализатор pnpm пишет многострочный
- * `deprecated`), явный ключ `? …` / `: …` (так пишется ключ длиннее 1024
- * знаков), комментарии, несколько документов через `---`.
+ * Parsing the YAML subset pnpm writes the lockfile and settings in:
+ * block mappings and sequences, flow mappings and lists on one
+ * line, quoted strings, block scalars `|`/`>` (with chomping and
+ * indentation indicators: that is how the pnpm serialiser writes a multi-line
+ * `deprecated`), an explicit key `? …` / `: …` (that is how a key longer than 1024
+ * characters is written), comments, several documents separated by `---`.
  *
- * Правило одно: прочитанное обязано совпадать с тем, что прочтут ОБА
- * разборщика менеджеров — js-yaml (pnpm до 11, YAML 1.2 core) и разборщик
- * pnpm 12 (saphyr: читает скаляр по типу поля), а всё, что хоть один из них
- * читает иначе или неоднозначно, — отказ {@link YamlSubsetError} с номером
- * строки: якоря, теги, ключ слияния `<<`, одиночный CR и прочие символы,
- * которые разборщики считают переводом строки по-разному, табуляция в отступе
- * и как разделитель (после `:`, `-`, `?`, внутри flow-коллекции — js-yaml
- * читает её как пробел, pnpm 12 отказывает или читает иначе), многострочные
- * скаляры без блочного индикатора, повтор ключа, комментарий внутри
- * flow-коллекции, скаляр без кавычек, который js-yaml читает числом не в той
- * записи (`1.10` → 1.1, `010` → 10, `-0` → 0) или датой (`2027-01-13`), скаляр,
- * начинающийся с `,` `]` `}`, и ключ `True`/`~`/`1.0`, который становится
- * строкой `true`/`null`/`1`. Гейт поставок не имеет права прочесть файл
- * «примерно»: непонятая строка, принятая за пустое значение, — пропущенная
- * зависимость.
+ * There is one rule: what was read must match what BOTH
+ * manager parsers read: js-yaml (pnpm before 11, YAML 1.2 core) and the parser of
+ * pnpm 12 (saphyr: reads a scalar by the field type), and everything at least one of them
+ * reads differently or ambiguously is refused with {@link YamlSubsetError} with the line
+ * number: anchors, tags, the merge key `<<`, a lone CR and other characters
+ * that parsers treat as a newline differently, a tab in an indent
+ * and as a separator (after `:`, `-`, `?`, inside a flow collection: js-yaml
+ * reads it as a space, pnpm 12 refuses or reads it differently), multi-line
+ * scalars without a block indicator, a repeated key, a comment inside a
+ * flow collection, an unquoted scalar that js-yaml reads as a number in a different
+ * form (`1.10` → 1.1, `010` → 10, `-0` → 0) or as a date (`2027-01-13`), a scalar
+ * starting with `,` `]` `}`, and a key `True`/`~`/`1.0` that becomes
+ * the string `true`/`null`/`1`. A supply gate has no right to read a file
+ * "roughly": a line not understood and taken for an empty value is a missed
+ * dependency.
  *
- * Скаляры без кавычек остаются строками (кроме true/false/null), но только
- * те, что YAML прочёл бы той же строкой: каноническое целое `1440` — строка
- * `1440`, у js-yaml — число с той же записью.
+ * Unquoted scalars stay strings (except true/false/null), but only
+ * those YAML would read as the same string: the canonical integer `1440` is the string
+ * `1440`, for js-yaml a number with the same form.
  */
 export class YamlSubset {
   private static readonly RESERVED_START = new Set(['&', '*', '!', '|', '>', '%', '@', '`']);
@@ -44,28 +44,28 @@ export class YamlSubset {
   private static readonly LF = 0x0a;
 
   /**
-   * Числа YAML 1.2 core и js-yaml (с `_`, `0b`/`0o`/`0x` — каждое со своими
-   * цифрами: `0b08b5…` у js-yaml строка, это checksum yarn, `.inf`, `.nan`).
+   * Numbers of YAML 1.2 core and js-yaml (with `_`, `0b`/`0o`/`0x`, each with its own
+   * digits: `0b08b5…` is a string for js-yaml, it is a yarn checksum, `.inf`, `.nan`).
    */
   private static readonly NUMBER_LIKE =
     /^[-+]?(?:[0-9][0-9_]*(?:\.[0-9_]*)?(?:[eE][-+]?[0-9]+)?|\.[0-9_]+(?:[eE][-+]?[0-9]+)?|\.(?:inf|Inf|INF)|0b[01_]+|0o[0-7_]+|0x[0-9a-fA-F_]+)$|^\.(?:nan|NaN|NAN)$/;
 
-  /** Число, которое YAML прочтёт с той же записью: `String(Number(x)) === x` (`-0` — нет: это 0). */
+  /** A number YAML will read with the same form: `String(Number(x)) === x` (`-0` is not: it is 0). */
   private static readonly CANONICAL_INTEGER = /^(?:0|-?[1-9][0-9]{0,14})$/;
 
-  /** Метка времени YAML 1.1, которую js-yaml читает датой (pnpm 12 — строкой). */
+  /** A YAML 1.1 timestamp that js-yaml reads as a date (pnpm 12 as a string). */
   private static readonly TIMESTAMP =
     /^[0-9]{4}-[0-9]{1,2}-[0-9]{1,2}(?:(?:[Tt]|[ \t]+)[0-9]{1,2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]*)?(?:[ \t]*(?:Z|[-+][0-9]{1,2}(?::?[0-9]{2})?))?)?$/;
 
   /**
-   * Схема чтения скаляров без кавычек. `core` — как js-yaml по умолчанию
-   * (pnpm): true/false/null, отказ на числах в другой записи, датах и булевых
-   * YAML 1.1. `failsafe` — как yarn 2+ (js-yaml со схемой FAILSAFE): каждый
-   * непустой скаляр — строка как написан, пустое значение — null.
+   * The scheme for reading unquoted scalars. `core` is like js-yaml by default
+   * (pnpm): true/false/null, refusal on numbers in another form, dates and YAML 1.1
+   * booleans. `failsafe` is like yarn 2+ (js-yaml with the FAILSAFE schema): every
+   * non-empty scalar is a string as written, an empty value is null.
    */
   private static schema: 'core' | 'failsafe' = 'core';
 
-  /** Все документы, скаляры — по схеме FAILSAFE (так читает yarn.lock и .yarnrc.yml yarn 2+). */
+  /** All documents, scalars by the FAILSAFE schema (that is how yarn 2+ reads yarn.lock and .yarnrc.yml). */
   public static parseFailsafe(source: string): YamlDocument {
     const previous = YamlSubset.schema;
     YamlSubset.schema = 'failsafe';
@@ -81,7 +81,7 @@ export class YamlSubset {
     YamlSubset.rejectCharacters(text);
     const documents: YamlRawLine[][] = [[]];
     const raws = text.split(/\r\n|\n/);
-    // Перевод строки в конце файла завершает последнюю строку, а не открывает новую пустую.
+    // A newline at the end of the file ends the last line rather than opening a new empty one.
     if (raws.length > 1 && raws[raws.length - 1] === '') {
       raws.pop();
     }
@@ -91,9 +91,9 @@ export class YamlSubset {
         documents.push([]);
         return;
       }
-      // `---x` js-yaml читает маркером документа и ключом `x`, разборщик YAML 1.2 — ключом `---x`.
+      // js-yaml reads `---x` as a document marker and the key `x`, a YAML 1.2 parser as the key `---x`.
       if (/^(?:\.\.\.|%|---)/.test(raw)) {
-        throw new YamlSubsetError(no, 'директивы и маркеры документа, кроме «---», не поддерживаются');
+        throw new YamlSubsetError(no, 'directives and document markers other than "---" are not supported');
       }
       documents[documents.length - 1]?.push({ raw, no });
     });
@@ -105,11 +105,11 @@ export class YamlSubset {
       .map((lines) => YamlSubset.parseDocument(lines));
   }
 
-  /** Ровно один документ; несколько или ни одного — отказ. */
+  /** Exactly one document; several or none are refused. */
   public static parse(source: string): YamlDocument {
     const documents = YamlSubset.parseAll(source);
     if (documents.length !== 1) {
-      throw new YamlSubsetError(1, `ожидался один документ, найдено ${documents.length}`);
+      throw new YamlSubsetError(1, `expected one document, found ${documents.length}`);
     }
     return documents[0] as YamlDocument;
   }
@@ -123,16 +123,16 @@ export class YamlSubset {
       throw new YamlSubsetError(
         text.slice(0, at).split('\n').length,
         code === YamlSubset.CR
-          ? 'одиночный CR: разборщики YAML читают его как перевод строки, а этот файл так не пишется'
-          : `символ U+${code.toString(16).toUpperCase().padStart(4, '0')} вне подмножества: разборщики YAML читают его по-разному`,
+          ? 'a lone CR: YAML parsers read it as a newline, and this file is not written that way'
+          : `character U+${code.toString(16).toUpperCase().padStart(4, '0')} outside the subset: YAML parsers read it differently`,
       );
     }
   }
 
   /**
-   * Символы, которые разборщики YAML читают по-разному или как перевод
-   * строки: управляющие C0 (кроме табуляции, LF и CR перед LF), DEL, C1 (в
-   * том числе NEL), разделители строк и абзацев Unicode, BOM не в начале.
+   * Characters YAML parsers read differently or as a
+   * newline: C0 controls (except tab, LF and CR before LF), DEL, C1 (including
+   * NEL), Unicode line and paragraph separators, a BOM not at the start.
    */
   private static isForbidden(code: number, next: number): boolean {
     if (code === YamlSubset.CR) {
@@ -157,12 +157,12 @@ export class YamlSubset {
     let value: YamlValue = null;
     if (first) {
       if (first.indent !== 0) {
-        throw new YamlSubsetError(first.no, 'документ начинается с отступа');
+        throw new YamlSubsetError(first.no, 'the document starts with an indent');
       }
       if (YamlSubset.isBlockNode(first.text, first.no)) {
         value = YamlSubset.parseBlock(cursor, 0);
       } else if (YamlSubset.isFlowStart(first.text)) {
-        // Документ целиком flow-коллекцией (запись JSON): закрывающая скобка — с любого отступа.
+        // The whole document is a flow collection (JSON form): the closing bracket may be at any indent.
         cursor.index += 1;
         value = YamlSubset.parseFlowLines(cursor, first.text, first.no, -1);
       } else {
@@ -171,7 +171,7 @@ export class YamlSubset {
       }
       const rest = YamlSubset.peek(cursor);
       if (rest) {
-        throw new YamlSubsetError(rest.no, 'лишнее содержимое после корневого значения');
+        throw new YamlSubsetError(rest.no, 'extra content after the root value');
       }
     }
     const keyLines = cursor.keyLines;
@@ -181,7 +181,7 @@ export class YamlSubset {
     };
   }
 
-  /** Следующая значимая строка (пустые и комментарии пропускаются). */
+  /** The next significant line (empty lines and comments are skipped). */
   private static peek(cursor: YamlCursor): YamlSourceLine | undefined {
     for (; cursor.index < cursor.lines.length; cursor.index += 1) {
       if (cursor.replaced?.index === cursor.index) {
@@ -194,7 +194,7 @@ export class YamlSubset {
         continue;
       }
       if (leading.includes('\t')) {
-        throw new YamlSubsetError(no, 'табуляция в отступе');
+        throw new YamlSubsetError(no, 'a tab in the indent');
       }
       return { indent: leading.length, text: rest.replace(/[ \t]+$/, ''), no };
     }
@@ -218,11 +218,11 @@ export class YamlSubset {
   }
 
   /**
-   * Текст после индикатора (`:`, `-`, `?`) на позиции `at` без пробелов-разделителей.
-   * Табуляция в разделителе — отказ: js-yaml читает её как пробел, pnpm 12
-   * отказывает («tabs disallowed», «':' must be followed by a valid YAML
-   * whitespace») — у разборщиков нет общего прочтения, и гейт не угадывает
-   * (`? \t"ключ"` гейт иначе прочёл бы ключом с кавычками).
+   * The text after the indicator (`:`, `-`, `?`) at position `at` without separator spaces.
+   * A tab in the separator is refused: js-yaml reads it as a space, pnpm 12
+   * refuses ("tabs disallowed", "':' must be followed by a valid YAML
+   * whitespace"): the parsers have no shared reading, and the gate does not guess
+   * (`? \t"key"` the gate would otherwise read as a key with quotes).
    */
   private static afterIndicator(text: string, at: number, no: number): string {
     const rest = text.slice(at);
@@ -230,7 +230,7 @@ export class YamlSubset {
     if (run.includes('\t')) {
       throw new YamlSubsetError(
         no,
-        `табуляция после «${text.slice(at - 1, at)}»: разборщики js-yaml и pnpm 12 читают её по-разному — замените пробелом`,
+        `a tab after "${text.slice(at - 1, at)}": the js-yaml and pnpm 12 parsers read it differently; replace it with a space`,
       );
     }
     return rest.slice(run.length);
@@ -249,17 +249,17 @@ export class YamlSubset {
     cursor.keyLines.set(result, keyLines);
     for (let line = YamlSubset.peek(cursor); line && line.indent === indent; line = YamlSubset.peek(cursor)) {
       if (YamlSubset.isSequenceItem(line.text)) {
-        throw new YamlSubsetError(line.no, 'элемент последовательности среди ключей отображения');
+        throw new YamlSubsetError(line.no, 'a sequence item among mapping keys');
       }
       const explicit = YamlSubset.isExplicitKey(line.text);
       const entry = explicit ? YamlSubset.explicitKey(line) : YamlSubset.splitKey(line.text, line.no);
       if (!entry) {
-        throw new YamlSubsetError(line.no, 'ожидался ключ отображения «ключ: значение»');
+        throw new YamlSubsetError(line.no, 'expected a mapping key "key: value"');
       }
       if (keyLines.has(entry.key)) {
         throw new YamlSubsetError(
           line.no,
-          `ключ «${entry.key}» повторён (первый — строка ${keyLines.get(entry.key)})`,
+          `key "${entry.key}" repeated (the first one is on line ${keyLines.get(entry.key)})`,
         );
       }
       keyLines.set(entry.key, line.no);
@@ -271,11 +271,11 @@ export class YamlSubset {
     return result;
   }
 
-  /** `? ключ` — ключ одной строкой (скаляр); значение — на следующей строке `: …`. */
+  /** `? key`: a key on one line (a scalar); the value is on the next line `: …`. */
   private static explicitKey(line: YamlSourceLine): { key: string; rest: string } {
     const content = YamlSubset.afterIndicator(line.text, 1, line.no);
     if (content === '' || content.startsWith('{') || content.startsWith('[')) {
-      throw new YamlSubsetError(line.no, 'явный ключ «?» — только скаляр в одну строку');
+      throw new YamlSubsetError(line.no, 'an explicit key "?" may only be a one-line scalar');
     }
     if (content.startsWith("'") || content.startsWith('"')) {
       const quoted = YamlSubset.readQuoted(content, 0, line.no);
@@ -284,7 +284,7 @@ export class YamlSubset {
     }
     const value = YamlSubset.parseInline(content, line.no);
     if (typeof value !== 'string') {
-      throw new YamlSubsetError(line.no, `явный ключ «${content}» — не строка`);
+      throw new YamlSubsetError(line.no, `explicit key "${content}" is not a string`);
     }
     return { key: YamlSubset.checkKey(value, false, line.no), rest: '' };
   }
@@ -294,7 +294,7 @@ export class YamlSubset {
     if (!line || line.indent !== indent || !/^:(?:[ \t]|$)/.test(line.text)) {
       throw new YamlSubsetError(
         keyNo,
-        'после явного ключа «?» ожидалась строка «: значение» с тем же отступом',
+        'after an explicit key "?" a line ": value" with the same indent was expected',
       );
     }
     const rest = YamlSubset.afterIndicator(line.text, 1, line.no);
@@ -340,16 +340,16 @@ export class YamlSubset {
   }
 
   /**
-   * Блочный скаляр `|`/`>` с индикатором сохранения (`-`, `+`) и отступа
-   * (`1`–`9`) — по правилам YAML 1.2 (8.1): отступ содержимого — у первой
-   * непустой строки или родительский + индикатор; у `>` одиночный перевод
-   * строки между строками текста — пробел, у строк с бо́льшим отступом и
-   * пустых — сохраняется.
+   * A block scalar `|`/`>` with a chomping indicator (`-`, `+`) and an indentation indicator
+   * (`1`–`9`), by the rules of YAML 1.2 (8.1): the content indent is that of the first
+   * non-empty line or the parent one + the indicator; for `>` a single newline
+   * between text lines is a space, for lines with a larger indent and
+   * empty lines it is kept.
    */
   private static parseBlockScalar(cursor: YamlCursor, parent: number, header: string, no: number): string {
     const match = /^([|>])(?:([1-9])([-+])?|([-+])([1-9])?)?(?: +#.*)?$/.exec(header);
     if (!match) {
-      throw new YamlSubsetError(no, `заголовок блочного скаляра «${header}» не разобран`);
+      throw new YamlSubsetError(no, `block scalar header "${header}" not parsed`);
     }
     const folded = match[1] === '>';
     const indicator = match[2] ?? match[5];
@@ -376,7 +376,7 @@ export class YamlSubset {
         if (leadingSpaces > spaces) {
           throw new YamlSubsetError(
             lineNo,
-            'пустая строка блочного скаляра с отступом больше, чем у содержимого',
+            'an empty line of a block scalar with an indent larger than the content one',
           );
         }
         content = spaces;
@@ -442,7 +442,7 @@ export class YamlSubset {
       if (content.startsWith('|') || content.startsWith('>') || YamlSubset.isExplicitKey(content)) {
         throw new YamlSubsetError(
           line.no,
-          'блочный скаляр или явный ключ в элементе последовательности не поддерживаются',
+          'a block scalar or an explicit key in a sequence item is not supported',
         );
       }
       if (!content.startsWith('{') && !content.startsWith('[') && YamlSubset.splitKey(content, line.no)) {
@@ -455,7 +455,7 @@ export class YamlSubset {
       result.push(YamlSubset.parseInline(content, line.no));
       const next = YamlSubset.peek(cursor);
       if (next && next.indent > indent) {
-        throw new YamlSubsetError(next.no, 'многострочный скаляр или лишний отступ не поддерживаются');
+        throw new YamlSubsetError(next.no, 'a multi-line scalar or an extra indent is not supported');
       }
     }
     return result;
@@ -468,20 +468,20 @@ export class YamlSubset {
   private static expectNoDeeper(cursor: YamlCursor, indent: number): void {
     const next = YamlSubset.peek(cursor);
     if (next && next.indent > indent) {
-      throw new YamlSubsetError(next.no, 'многострочный скаляр или лишний отступ не поддерживаются');
+      throw new YamlSubsetError(next.no, 'a multi-line scalar or an extra indent is not supported');
     }
   }
 
   /**
-   * Flow-коллекция, начатая строкой `start` и, если не закрыта на ней,
-   * продолженная следующими строками (так её пишет prettier: `{` и `}` на
-   * своих строках). Строки продолжения склеиваются через пробел — так YAML
-   * сворачивает перевод строки внутри flow-контекста. Глубина считается по мере
-   * чтения ({@link FlowDepth}): каждая строка просматривается один раз. Пустая
-   * строка, комментарий, строка в кавычках через перевод строки и строка
-   * содержимого с отступом не глубже родителя — отказ (pnpm 12 такую не
-   * читает); на отступе родителя допустима только закрывающая скобка —
-   * её читают оба разборщика.
+   * A flow collection started by line `start` and, if not closed on it,
+   * continued on the following lines (that is how prettier writes it: `{` and `}` on
+   * their own lines). Continuation lines are joined with a space: that is how YAML
+   * folds a newline inside a flow context. The depth is counted as the lines
+   * are read ({@link FlowDepth}): each line is scanned once. An empty
+   * line, a comment, a quoted string across a newline and a content line
+   * with an indent no deeper than the parent are refused (pnpm 12 does not read such
+   * a line); at the parent indent only the closing bracket is allowed:
+   * both parsers read it.
    */
   private static parseFlowLines(cursor: YamlCursor, start: string, no: number, parent: number): YamlValue {
     let text = start;
@@ -490,28 +490,28 @@ export class YamlSubset {
     while (open > 0) {
       const line = cursor.lines[cursor.index];
       if (line === undefined) {
-        throw new YamlSubsetError(no, 'flow-коллекция не закрыта до конца документа');
+        throw new YamlSubsetError(no, 'the flow collection is not closed before the end of the document');
       }
       const leading = (/^[ \t]*/.exec(line.raw) as RegExpExecArray)[0];
       const body = line.raw.slice(leading.length).replace(/[ \t]+$/, '');
       if (body === '' || body.startsWith('#')) {
-        throw new YamlSubsetError(
-          line.no,
-          'пустая строка или комментарий внутри многострочной flow-коллекции',
-        );
+        throw new YamlSubsetError(line.no, 'an empty line or a comment inside a multi-line flow collection');
       }
       if (leading.includes('\t')) {
-        throw new YamlSubsetError(line.no, 'строка flow-коллекции с табуляцией в отступе');
+        throw new YamlSubsetError(line.no, 'a flow collection line with a tab in the indent');
       }
       const closer = leading.length <= parent;
       if (closer && !/^[\]}]/.test(body)) {
-        throw new YamlSubsetError(line.no, 'строка flow-коллекции без отступа от родителя');
+        throw new YamlSubsetError(line.no, 'a flow collection line without an indent from the parent');
       }
       text += ` ${body}`;
       cursor.index += 1;
       open = depth.feed(` ${body}`, line.no);
       if (closer && open > 0) {
-        throw new YamlSubsetError(line.no, 'скобка на отступе родителя не закрывает flow-коллекцию');
+        throw new YamlSubsetError(
+          line.no,
+          'a bracket at the parent indent does not close the flow collection',
+        );
       }
     }
     const parsed = YamlSubset.readFlow(text, 0, no);
@@ -519,11 +519,11 @@ export class YamlSubset {
     return parsed.value;
   }
 
-  /** `ключ: остаток` — или `undefined`, если строка не запись отображения. */
+  /** `key: rest`, or `undefined` if the line is not a mapping entry. */
   /**
-   * `ключ: остаток` — или `undefined`, если строка не запись отображения.
-   * Ключ кончается на первом `:`, за которым пробел, табуляция или конец
-   * строки (так читают оба разборщика); разделитель — {@link afterIndicator}.
+   * `key: rest`, or `undefined` if the line is not a mapping entry.
+   * The key ends at the first `:` followed by a space, a tab or the end of the
+   * line (that is how both parsers read it); the separator is {@link afterIndicator}.
    */
   private static splitKey(text: string, no: number): { key: string; rest: string } | undefined {
     if (text.startsWith("'") || text.startsWith('"')) {
@@ -546,7 +546,7 @@ export class YamlSubset {
       return undefined;
     }
     if (/[ \t]#/.test(key)) {
-      throw new YamlSubsetError(no, `ключ «${key}» вне поддерживаемого подмножества`);
+      throw new YamlSubsetError(no, `key "${key}" outside the supported subset`);
     }
     return {
       key: YamlSubset.checkKey(key, false, no),
@@ -560,18 +560,18 @@ export class YamlSubset {
   }
 
   /**
-   * Ключ, который менеджер прочтёт той же строкой. `<<` — ключ слияния
-   * (js-yaml сливает в отображение чужие поля, разборщик YAML 1.2 — нет);
-   * ключ без кавычек `True`, `~`, `1.0` js-yaml превращает в `true`, `null`, `1`.
+   * A key the manager will read as the same string. `<<` is the merge key
+   * (js-yaml merges someone else's fields into the mapping, a YAML 1.2 parser does not);
+   * js-yaml turns the unquoted keys `True`, `~`, `1.0` into `true`, `null`, `1`.
    */
   private static checkKey(key: string, quoted: boolean, no: number): string {
     if (key === '<<') {
-      throw new YamlSubsetError(no, 'ключ слияния «<<» не поддерживается: его читают по-разному');
+      throw new YamlSubsetError(no, 'the merge key "<<" is not supported: it is read differently');
     }
     if (!quoted) {
       const resolved = YamlSubset.resolvePlain(key, no, false);
       if (typeof resolved !== 'string' && String(resolved) !== key) {
-        throw new YamlSubsetError(no, `ключ «${key}» без кавычек читается как ${String(resolved)}`);
+        throw new YamlSubsetError(no, `the unquoted key "${key}" is read as ${String(resolved)}`);
       }
     }
     return key;
@@ -592,16 +592,16 @@ export class YamlSubset {
     if (YamlSubset.RESERVED_START.has(first) || first === '#' || /^[,\]}]/.test(first)) {
       throw new YamlSubsetError(
         no,
-        `значение, начинающееся с «${first}», не поддерживается (якорь, тег, блочный скаляр, скобка)`,
+        `a value starting with "${first}" is not supported (an anchor, a tag, a block scalar, a bracket)`,
       );
     }
     if (/^[-?:](?:[ \t]|$)/.test(text)) {
-      throw new YamlSubsetError(no, `значение начинается с индикатора «${first}»`);
+      throw new YamlSubsetError(no, `the value starts with the indicator "${first}"`);
     }
     const commentAt = text.search(/[ \t]#/);
     const plain = YamlSubset.trimSpaces(commentAt >= 0 ? text.slice(0, commentAt) : text);
     if (/:(?:[ \t]|$)/.test(plain)) {
-      throw new YamlSubsetError(no, `скаляр без кавычек содержит «: » — неоднозначно: ${plain}`);
+      throw new YamlSubsetError(no, `an unquoted scalar contains ": ", ambiguous: ${plain}`);
     }
     return YamlSubset.resolvePlain(plain, no);
   }
@@ -609,16 +609,16 @@ export class YamlSubset {
   private static expectEnd(text: string, end: number, no: number): void {
     const rest = text.slice(end);
     if (YamlSubset.trimSpaces(rest) !== '' && !/^[ \t]+#/.test(rest)) {
-      throw new YamlSubsetError(no, `лишний текст после значения: ${YamlSubset.trimSpaces(rest)}`);
+      throw new YamlSubsetError(no, `extra text after the value: ${YamlSubset.trimSpaces(rest)}`);
     }
   }
 
   /**
-   * Скаляр без кавычек. Значение `True`/`FALSE` и булевы YAML 1.1 (`yes`, `no`,
-   * `on`, `off`, `y`, `n` в любом регистре) — отказ: pnpm 12 читает их по типу
-   * поля (в строковом — строкой `True`, в булевом — `yes` как true), js-yaml —
-   * наоборот; общего прочтения нет. `true`/`false` — булевы у обоих, а поле,
-   * где ждут строку, проверяет тип само.
+   * An unquoted scalar. The value `True`/`FALSE` and YAML 1.1 booleans (`yes`, `no`,
+   * `on`, `off`, `y`, `n` in any case) are refused: pnpm 12 reads them by the field
+   * type (in a string field as the string `True`, in a boolean field `yes` as true), js-yaml
+   * the other way round; there is no shared reading. `true`/`false` are booleans for both, and a field
+   * that expects a string checks the type itself.
    */
   private static resolvePlain(plain: string, no: number, asValue = true): YamlValue {
     if (YamlSubset.schema === 'failsafe') {
@@ -630,7 +630,7 @@ export class YamlSubset {
     ) {
       throw new YamlSubsetError(
         no,
-        `«${plain}» без кавычек pnpm 12 и js-yaml читают по-разному (булево или строка) — пишите true/false или в кавычках`,
+        `unquoted "${plain}" is read differently by pnpm 12 and js-yaml (a boolean or a string); write true/false or use quotes`,
       );
     }
     if (/^(?:true|True|TRUE)$/.test(plain)) {
@@ -645,19 +645,19 @@ export class YamlSubset {
     if (YamlSubset.NUMBER_LIKE.test(plain) && !YamlSubset.CANONICAL_INTEGER.test(plain)) {
       throw new YamlSubsetError(
         no,
-        `«${plain}» без кавычек YAML читает числом с другой записью — возьмите в кавычки`,
+        `YAML reads the unquoted "${plain}" as a number with a different form; put it in quotes`,
       );
     }
     if (YamlSubset.TIMESTAMP.test(plain)) {
       throw new YamlSubsetError(
         no,
-        `«${plain}» без кавычек js-yaml читает датой, pnpm 12 — строкой: возьмите в кавычки`,
+        `js-yaml reads the unquoted "${plain}" as a date, pnpm 12 as a string: put it in quotes`,
       );
     }
     return plain;
   }
 
-  /** Пробелы и табуляции по краям — только они разделители в YAML (не NBSP и прочие `\s`). */
+  /** Spaces and tabs at the edges: only they are separators in YAML (not NBSP and other `\s`). */
   private static trimSpaces(text: string): string {
     return text.replace(/^[ \t]+|[ \t]+$/g, '');
   }
@@ -693,7 +693,7 @@ export class YamlSubset {
       value += char;
       index += 1;
     }
-    throw new YamlSubsetError(no, 'строка в кавычках не закрыта на той же строке');
+    throw new YamlSubsetError(no, 'the quoted string is not closed on the same line');
   }
 
   private static readEscape(text: string, at: number, no: number): { value: string; end: number } {
@@ -715,11 +715,11 @@ export class YamlSubset {
     const width = code === 'x' ? 2 : code === 'u' ? 4 : code === 'U' ? 8 : 0;
     const hex = text.slice(at + 2, at + 2 + width);
     if (width === 0 || !new RegExp(`^[0-9a-fA-F]{${width}}$`).test(hex)) {
-      throw new YamlSubsetError(no, `неизвестная escape-последовательность \\${code}`);
+      throw new YamlSubsetError(no, `unknown escape sequence \\${code}`);
     }
     const point = Number.parseInt(hex, 16);
     if (point > 0x10ffff) {
-      throw new YamlSubsetError(no, `escape-последовательность \\${code}${hex} вне Unicode`);
+      throw new YamlSubsetError(no, `escape sequence \\${code}${hex} is outside Unicode`);
     }
     return { value: String.fromCodePoint(point), end: at + 2 + width };
   }
@@ -738,14 +738,14 @@ export class YamlSubset {
         const key = YamlSubset.readFlowScalar(text, index, no, true);
         index = YamlSubset.skipSpaces(text, key.end, no);
         if (text[index] !== ':') {
-          throw new YamlSubsetError(no, 'во flow-отображении ожидалось «:»');
+          throw new YamlSubsetError(no, 'expected ":" in the flow mapping');
         }
         if (typeof key.value !== 'string' || key.empty) {
-          throw new YamlSubsetError(no, 'ключ flow-отображения — не строка');
+          throw new YamlSubsetError(no, 'a flow mapping key is not a string');
         }
         const name = YamlSubset.checkKey(key.value, key.quoted, no);
         if (name in mapping) {
-          throw new YamlSubsetError(no, `ключ «${name}» повторён`);
+          throw new YamlSubsetError(no, `key "${name}" repeated`);
         }
         index = YamlSubset.skipSpaces(text, index + 1, no);
         const item = YamlSubset.readFlowValue(text, index, no);
@@ -754,14 +754,14 @@ export class YamlSubset {
       } else {
         const item = YamlSubset.readFlowValue(text, index, no);
         if (item.empty) {
-          throw new YamlSubsetError(no, 'пустой элемент flow-списка');
+          throw new YamlSubsetError(no, 'an empty flow list item');
         }
         sequence.push(item.value);
         index = YamlSubset.skipSpaces(text, item.end, no);
       }
       if (text[index] === ',') {
         index = YamlSubset.skipSpaces(text, index + 1, no);
-        // Запятая перед закрывающей скобкой допустима в YAML и ничего не добавляет.
+        // A comma before the closing bracket is allowed in YAML and adds nothing.
         if (text[index] === close) {
           return { value: open === '{' ? mapping : sequence, end: index + 1 };
         }
@@ -770,7 +770,7 @@ export class YamlSubset {
       if (text[index] === close) {
         return { value: open === '{' ? mapping : sequence, end: index + 1 };
       }
-      throw new YamlSubsetError(no, `flow-коллекция не закрыта «${close}» на той же строке`);
+      throw new YamlSubsetError(no, `the flow collection is not closed with "${close}" on the same line`);
     }
   }
 
@@ -802,7 +802,7 @@ export class YamlSubset {
       first === '#' ||
       /^[-?:](?:[ \t,\]}]|$)/.test(text.slice(start))
     ) {
-      throw new YamlSubsetError(no, `значение, начинающееся с «${first}», не поддерживается`);
+      throw new YamlSubsetError(no, `a value starting with "${first}" is not supported`);
     }
     let index = start;
     while (index < text.length) {
@@ -814,13 +814,13 @@ export class YamlSubset {
         break;
       }
       if (char === '#' && (text[index - 1] === ' ' || text[index - 1] === '\t')) {
-        throw new YamlSubsetError(no, 'комментарий внутри flow-коллекции не поддерживается');
+        throw new YamlSubsetError(no, 'a comment inside a flow collection is not supported');
       }
       index += 1;
     }
     const raw = text.slice(start, index);
     if (raw.includes('\t')) {
-      throw new YamlSubsetError(no, 'табуляция внутри flow-коллекции: разборщики читают её по-разному');
+      throw new YamlSubsetError(no, 'a tab inside a flow collection: parsers read it differently');
     }
     const plain = YamlSubset.trimSpaces(raw);
     return {
@@ -831,12 +831,12 @@ export class YamlSubset {
     };
   }
 
-  /** Пробелы между элементами flow-коллекции; табуляция там — отказ (pnpm 12 её не принимает). */
+  /** Spaces between flow collection items; a tab there is refused (pnpm 12 does not accept it). */
   private static skipSpaces(text: string, index: number, no: number): number {
     let at = index;
     while (text[at] === ' ' || text[at] === '\t') {
       if (text[at] === '\t') {
-        throw new YamlSubsetError(no, 'табуляция внутри flow-коллекции: разборщики читают её по-разному');
+        throw new YamlSubsetError(no, 'a tab inside a flow collection: parsers read it differently');
       }
       at += 1;
     }

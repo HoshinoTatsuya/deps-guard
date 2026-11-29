@@ -1,7 +1,7 @@
 /**
- * Метаданные пакета из реестра — подмножество документа реестра npm
- * (`GET <реестр>/<имя>`): `time` — даты публикации версий, `versions[v].hasInstallScript`
- * — есть ли install-скрипт (так его отдаёт сокращённый документ реестра).
+ * Package metadata from the registry, a subset of the npm registry document
+ * (`GET <registry>/<name>`): `time` holds version publish dates, `versions[v].hasInstallScript`
+ * tells whether there is an install script (that is how the abbreviated registry document returns it).
  */
 export interface PackageMetadata {
   readonly time?: Readonly<Record<string, string>>;

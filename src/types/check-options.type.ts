@@ -1,22 +1,22 @@
 import type { DepsGuardConfig } from './deps-guard-config.type';
 import type { PackageMetadata } from './package-metadata.type';
 
-/** Параметры проверки. */
+/** Check parameters. */
 export interface CheckOptions {
-  /** Корень проекта (каталог package.json и lock-файла). */
+  /** The project root (the directory of package.json and the lockfile). */
   readonly root: string;
-  /** Настройка; без неё читается `deps-guard.json` корня. */
+  /** The configuration; without it the root `deps-guard.json` is read. */
   readonly config?: DepsGuardConfig;
-  /** Базовая git-ревизия для новых зависимостей (перекрывает настройку). */
+  /** The base git revision for new dependencies (overrides the configuration). */
   readonly baseRef?: string;
-  /** Метаданные реестра от вызывающего; дополняют и перекрывают кэш из настройки. */
+  /** Registry metadata from the caller; supplements and overrides the cache from the configuration. */
   readonly metadata?: Readonly<Record<string, PackageMetadata>>;
-  /** «Сейчас» для порога свежести; по умолчанию — текущее время. */
+  /** "Now" for the freshness threshold; the current time by default. */
   readonly now?: Date;
   /**
-   * Окружение, в котором запущен гейт (по умолчанию — окружение процесса): по
-   * нему печатается предупреждение о переменных `YARN_*`, которые yarn берёт
-   * поверх `.yarnrc.yml`. Значения не читаются и не выводятся — только имена.
+   * The environment the gate runs in (by default the process environment): it
+   * is used to print a warning about `YARN_*` variables yarn takes
+   * on top of `.yarnrc.yml`. Values are neither read nor printed, only names.
    */
   readonly env?: Readonly<Record<string, string | undefined>>;
 }

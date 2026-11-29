@@ -1,4 +1,4 @@
-/** Значимая строка YAML: отступ, текст без отступа и хвостовых пробелов, номер (с 1). */
+/** A significant YAML line: the indent, the text without the indent and trailing spaces, the number (from 1). */
 export interface YamlSourceLine {
   readonly indent: number;
   readonly text: string;

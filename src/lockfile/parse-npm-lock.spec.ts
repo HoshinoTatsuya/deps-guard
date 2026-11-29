@@ -54,7 +54,7 @@ const YARN_LOCK = [
 ].join('\n');
 
 describe('ParseNpmLock', () => {
-  it('v3: пакеты, вложенные, git, bundled (в дереве, источник — родитель), ссылки, проекты workspace, hasInstallScript', () => {
+  it('v3: packages, nested ones, git, bundled (in the tree, the source is the parent), links, workspace projects, hasInstallScript', () => {
     const lock = ParseNpmLock.parse(NPM_LOCK, 'package-lock.json');
     expect(lock.packages.map((pkg) => [pkg.name, pkg.version, pkg.source.kind, pkg.installScript])).toEqual([
       ['a', '1.0.0', 'tarball', false],
@@ -76,7 +76,7 @@ describe('ParseNpmLock', () => {
     expect(lock.packages[0]?.line).toBe(17);
   });
 
-  it('прямая зависимость без записи node_modules/<имя> — висячая ссылка; у проекта workspace ищется и в корне', () => {
+  it('a direct dependency without a node_modules/<name> entry is a dangling reference; for a workspace project it is also looked up in the root', () => {
     const lock = ParseNpmLock.parse(
       JSON.stringify({
         lockfileVersion: 3,
@@ -104,14 +104,14 @@ describe('ParseNpmLock', () => {
   });
 
   /**
-   * `file:`-зависимость npm 7+ записывает ДВАЖДЫ: ссылкой `node_modules/<имя>`
-   * и записью по пути цели (`vendor/lib`, `../shared`) — той же формы, что
-   * проект workspace. Проект — только каталог под шаблонами `workspaces`
-   * корневой записи; цель ссылки проектом не считалась бы: её package.json
-   * читался бы как проект репозитория (а `../shared` — за пределами корня).
-   * Lock-файл — вывод npm 11.19.1 (`npm install --offline`).
+   * npm 7+ writes a `file:` dependency TWICE: as a link `node_modules/<name>`
+   * and as an entry by the target path (`vendor/lib`, `../shared`), of the same form as
+   * a workspace project. A project is only a directory under the `workspaces` patterns
+   * of the root entry; a link target would not count as a project: its package.json
+   * would be read as a repository project (and `../shared` is outside the root).
+   * The lockfile is the output of npm 11.19.1 (`npm install --offline`).
    */
-  it('цель file:-зависимости — не проект workspace; проекты — по шаблонам workspaces корня', () => {
+  it('the target of a file: dependency is not a workspace project; projects come from the root workspaces patterns', () => {
     const lock = ParseNpmLock.parse(
       JSON.stringify(
         {
@@ -148,7 +148,7 @@ describe('ParseNpmLock', () => {
     expect(lock.dangling).toEqual([]);
   });
 
-  it('корень без workspaces — ни одна запись вне node_modules не проект', () => {
+  it('a root without workspaces: no entry outside node_modules is a project', () => {
     const lock = ParseNpmLock.parse(
       JSON.stringify({
         lockfileVersion: 3,
@@ -163,13 +163,16 @@ describe('ParseNpmLock', () => {
     expect(Object.keys(lock.importers ?? {})).toEqual(['.']);
   });
 
-  it.each([1, 4, '3', undefined])('lockfileVersion %p — отказ с версией в причине', (version) => {
-    expect(() =>
-      ParseNpmLock.parse(JSON.stringify({ lockfileVersion: version, packages: {} }), 'package-lock.json'),
-    ).toThrow(`lockfileVersion ${String(version)} не поддерживается`);
-  });
+  it.each([1, 4, '3', undefined])(
+    'lockfileVersion %p is refused with the version in the reason',
+    (version) => {
+      expect(() =>
+        ParseNpmLock.parse(JSON.stringify({ lockfileVersion: version, packages: {} }), 'package-lock.json'),
+      ).toThrow(`lockfileVersion ${String(version)} is not supported`);
+    },
+  );
 
-  it.each([2, 3])('lockfileVersion %d — разбирается', (version) => {
+  it.each([2, 3])('lockfileVersion %d is parsed', (version) => {
     expect(
       ParseNpmLock.parse(JSON.stringify({ lockfileVersion: version, packages: {} }), 'x.json').kind,
     ).toBe('npm');
@@ -177,17 +180,17 @@ describe('ParseNpmLock', () => {
 
   it.each([
     ['v1', JSON.stringify({ lockfileVersion: 1, dependencies: {} })],
-    ['не JSON', '{'],
-    ['без packages', JSON.stringify({ lockfileVersion: 3 })],
-    ['packages — массив', JSON.stringify({ lockfileVersion: 3, packages: [] })],
-    ['пакет без version', JSON.stringify({ lockfileVersion: 3, packages: { 'node_modules/a': {} } })],
+    ['not JSON', '{'],
+    ['without packages', JSON.stringify({ lockfileVersion: 3 })],
+    ['packages is an array', JSON.stringify({ lockfileVersion: 3, packages: [] })],
+    ['a package without version', JSON.stringify({ lockfileVersion: 3, packages: { 'node_modules/a': {} } })],
   ])('%s — InputUnreadableError', (_name, text) => {
     expect(() => ParseNpmLock.parse(text, 'package-lock.json')).toThrow(InputUnreadableError);
   });
 });
 
 describe('ParseYarnLock', () => {
-  it('v1: селекторы, scope, адрес без хэша, integrity', () => {
+  it('v1: selectors, scope, a URL without a hash, integrity', () => {
     const lock = ParseYarnLock.parse(YARN_LOCK, 'yarn.lock');
     expect(
       lock.packages.map((pkg) => [pkg.name, pkg.version, pkg.source.url, pkg.integrity, pkg.line]),
@@ -199,7 +202,7 @@ describe('ParseYarnLock', () => {
     expect(lock.importers).toBeUndefined();
   });
 
-  it('npm:-алиас — настоящее имя; file: и link: без resolved — каталог и ссылка, а не реестр', () => {
+  it('npm: alias is the real name; file: and link: without resolved are a directory and a link, not a registry', () => {
     const lock = ParseYarnLock.parse(
       [
         '# yarn lockfile v1',
@@ -232,13 +235,16 @@ describe('ParseYarnLock', () => {
 
   it.each([
     ['yarn 2+', '__metadata:\n  version: 6\n'],
-    ['без заголовка', 'a@1:\n  version "1"\n'],
-    ['запись без version', '# yarn lockfile v1\na@1:\n  resolved "x"\n'],
-    ['строка вне записи', '# yarn lockfile v1\n  version "1"\n'],
-    ['мусор', '# yarn lockfile v1\na@1:\n  version "1"\n\tbad\n'],
-    ['селекторы разных пакетов в одной записи', '# yarn lockfile v1\n"a@1", "b@npm:c@1":\n  version "1"\n'],
+    ['without a header', 'a@1:\n  version "1"\n'],
+    ['an entry without version', '# yarn lockfile v1\na@1:\n  resolved "x"\n'],
+    ['a line outside an entry', '# yarn lockfile v1\n  version "1"\n'],
+    ['garbage', '# yarn lockfile v1\na@1:\n  version "1"\n\tbad\n'],
     [
-      'повтор поля',
+      'selectors of different packages in one entry',
+      '# yarn lockfile v1\n"a@1", "b@npm:c@1":\n  version "1"\n',
+    ],
+    [
+      'a repeated field',
       '# yarn lockfile v1\na@1:\n  version "1"\n  resolved "https://r/a.tgz"\n  resolved "https://e/a.tgz"\n',
     ],
   ])('%s — InputUnreadableError', (_name, text) => {

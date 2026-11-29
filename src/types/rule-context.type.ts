@@ -5,27 +5,27 @@ import type { PackageMetadata } from './package-metadata.type';
 import type { VersionCatalogs } from './version-catalogs.type';
 import type { YamlDocument } from './yaml-document.type';
 
-/** Всё, что правило знает о проекте. Правила не читают диск сами, кроме ленивых источников. */
+/** Everything a rule knows about the project. Rules do not read the disk themselves, except lazy sources. */
 export interface RuleContext {
   readonly root: string;
   readonly config: DepsGuardConfig;
-  /** Путь настройки для находок о ней. */
+  /** The configuration path for findings about it. */
   readonly configPath: string;
   readonly lock: Lockfile;
   readonly manifests: readonly Manifest[];
-  /** pnpm-workspace.yaml корня (только у pnpm); `undefined` — файла нет. */
+  /** The root pnpm-workspace.yaml (pnpm only); `undefined` means there is no file. */
   readonly pnpmWorkspace?: YamlDocument;
-  /** Каталоги версий (`catalog:`): pnpm — pnpm-workspace.yaml, yarn 4.10+ — `.yarnrc.yml`; нет — из pnpmWorkspace. */
+  /** Version catalogs (`catalog:`): pnpm uses pnpm-workspace.yaml, yarn 4.10+ uses `.yarnrc.yml`; none means from pnpmWorkspace. */
   readonly catalogs?: VersionCatalogs;
-  /** Метаданные реестра: имя → документ (кэш в репозитории и/или переданные вызывающим). */
+  /** Registry metadata: name → document (the cache in the repository and/or passed by the caller). */
   readonly metadata: ReadonlyMap<string, PackageMetadata>;
-  /** Базовая git-ревизия из вызова (перекрывает настройку). */
+  /** The base git revision from the call (overrides the configuration). */
   readonly baseRef?: string;
   readonly now: Date;
-  /** Популярные имена для проверки похожих. */
+  /** Popular names for the similar name check. */
   readonly popular: () => readonly string[];
-  /** Чтение файла базовой ревизии: `undefined` — файла в ревизии нет. */
+  /** Reading a file of the base revision: `undefined` means the revision has no such file. */
   readonly gitShow: (ref: string, path: string) => string | undefined;
-  /** Файлы базовой ревизии под корнем проекта (пути от корня). */
+  /** Files of the base revision under the project root (paths from the root). */
   readonly gitList: (ref: string) => string[];
 }

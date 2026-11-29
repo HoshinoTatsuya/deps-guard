@@ -11,9 +11,9 @@ import type { DepsGuardConfig } from '../types/deps-guard-config.type';
 import { valueText } from '../value-text';
 
 /**
- * Чтение и проверка `deps-guard.json`. Без файла — отказ: значения по
- * умолчанию судили бы чужой репозиторий чужими реестрами. Неизвестный ключ —
- * отказ: опечатка в имени раздела молча выключала бы правило.
+ * Reading and checking `deps-guard.json`. Without the file it is refused: default
+ * values would judge someone else's repository by someone else's registries. An unknown key is
+ * refused: a typo in a section name would silently turn a rule off.
  */
 export class LoadConfig {
   public static readonly FILE = 'deps-guard.json';
@@ -32,26 +32,26 @@ export class LoadConfig {
     try {
       text = readFileSync(join(root, LoadConfig.FILE), 'utf8');
     } catch (error) {
-      throw new InputUnreadableError(LoadConfig.FILE, `настройка не прочитана (${(error as Error).message})`);
+      throw new InputUnreadableError(LoadConfig.FILE, `configuration not read (${(error as Error).message})`);
     }
     let parsed: unknown;
     try {
       parsed = JSON.parse(text.replace(/^\uFEFF/, ''));
     } catch (error) {
-      throw new InputUnreadableError(LoadConfig.FILE, `не JSON: ${(error as Error).message}`);
+      throw new InputUnreadableError(LoadConfig.FILE, `not JSON: ${(error as Error).message}`);
     }
     return LoadConfig.validate(parsed);
   }
 
-  /** Проверка формы настройки; ошибка — {@link InputUnreadableError}. */
+  /** Checking the configuration shape; the error is {@link InputUnreadableError}. */
   public static validate(value: unknown): DepsGuardConfig {
     const fail = (detail: string): never => {
       throw new InputUnreadableError(LoadConfig.FILE, detail);
     };
-    const config = LoadConfig.object(value, 'корень', fail);
+    const config = LoadConfig.object(value, 'root', fail);
     LoadConfig.keys(
       config,
-      'корень',
+      'root',
       ['lockfile', 'disabled', ...Object.keys(LoadConfig.SECTIONS), 'bannedPackages'],
       fail,
     );
@@ -60,7 +60,7 @@ export class LoadConfig {
     }
     if (config.disabled !== undefined) {
       const disabled = LoadConfig.object(config.disabled, 'disabled', fail);
-      // `input` — не правило, а чтение входов: «отключить» его нельзя, ключ молча ничего бы не делал.
+      // `input` is not a rule but reading the inputs: it cannot be "disabled", the key would silently do nothing.
       LoadConfig.keys(
         disabled,
         'disabled',
@@ -90,25 +90,25 @@ export class LoadConfig {
   }
 
   /**
-   * Имя пакета реестра: `x` или `@scope/x`, без версии и диапазона, не длиннее
-   * 214 знаков, не с `.`/`_`; заглавные — только в имени без scope (так
-   * записаны старые пакеты реестра).
+   * A registry package name: `x` or `@scope/x`, without a version or range, no longer than
+   * 214 characters, not starting with `.`/`_`; uppercase only in a name without a scope (that is how
+   * old registry packages are written).
    */
   private static readonly PACKAGE_NAME =
     /^(?:@[a-z0-9~-][a-z0-9._~-]*\/[a-z0-9~-][a-z0-9._~-]*|[A-Za-z0-9~-][A-Za-z0-9._~-]*)$/;
 
   /**
-   * `bannedPackages`: массив `{ name, reason }`. Нет ключа или пусто — правило
-   * ничего не запрещает. Запись без причины (короче {@link MIN_REASON_LENGTH}
-   * видимых знаков), с неразобранным именем, с лишним ключом и повтор имени —
-   * отказ: перечень, который читается не так, как написан, хуже отсутствия.
+   * `bannedPackages`: an array of `{ name, reason }`. No key or empty means the rule
+   * bans nothing. An entry without a reason (shorter than {@link MIN_REASON_LENGTH}
+   * visible characters), with an unparsed name, with an extra key, and a repeated name are
+   * refused: a list that reads differently from how it is written is worse than none.
    */
   private static bannedPackages(value: unknown, fail: (detail: string) => never): void {
     if (value === undefined) {
       return;
     }
     if (!Array.isArray(value)) {
-      fail('bannedPackages: ожидался массив записей { name, reason }');
+      fail('bannedPackages: expected an array of { name, reason } entries');
     }
     const seen = new Set<string>();
     (value as unknown[]).forEach((item, index) => {
@@ -118,14 +118,14 @@ export class LoadConfig {
       const name = entry.name;
       if (typeof name !== 'string' || name.length > 214 || !LoadConfig.PACKAGE_NAME.test(name)) {
         fail(
-          `${where}.name: ожидалось имя пакета реестра (x или @scope/x, без версии), получено «${valueText(name)}»`,
+          `${where}.name: expected a registry package name (x or @scope/x, without a version), got "${valueText(name)}"`,
         );
       }
       if (!ReasonLength.isEnough(entry.reason)) {
-        fail(`${where}.reason: причина запрета обязательна, не короче ${MIN_REASON_LENGTH} видимых знаков`);
+        fail(`${where}.reason: a ban reason is required, at least ${MIN_REASON_LENGTH} visible characters`);
       }
       if (seen.has(name as string)) {
-        fail(`${where}.name: «${String(name)}» уже в перечне`);
+        fail(`${where}.name: "${String(name)}" is already in the list`);
       }
       seen.add(name as string);
     });
@@ -137,7 +137,7 @@ export class LoadConfig {
       const body = LoadConfig.object(baseline, 'newDependencies.baseline', fail);
       const keys = Object.keys(body);
       if (keys.length !== 1 || (keys[0] !== 'gitRef' && keys[0] !== 'file')) {
-        fail('newDependencies.baseline: ровно один ключ — gitRef или file');
+        fail('newDependencies.baseline: exactly one key, gitRef or file');
       }
       LoadConfig.string(body[keys[0] as string], `newDependencies.baseline.${keys[0]}`, fail);
     }
@@ -148,7 +148,7 @@ export class LoadConfig {
     const sources = config.sources as Record<string, unknown> | undefined;
     if (sources?.registries !== undefined) {
       if (!Array.isArray(sources.registries)) {
-        fail('sources.registries: ожидался массив адресов');
+        fail('sources.registries: expected an array of URLs');
       }
       (sources.registries as unknown[]).forEach((url, index) => {
         LoadConfig.url(url, `sources.registries[${index}]`, fail);
@@ -165,7 +165,7 @@ export class LoadConfig {
     if (freshness?.minAgeDays !== undefined) {
       const days = freshness.minAgeDays;
       if (typeof days !== 'number' || !Number.isFinite(days) || days < 0) {
-        fail('freshness.minAgeDays: ожидалось неотрицательное число дней');
+        fail('freshness.minAgeDays: expected a non-negative number of days');
       }
     }
     if (freshness?.metadataFile !== undefined) {
@@ -182,7 +182,7 @@ export class LoadConfig {
     fail: (detail: string) => never,
   ): Record<string, unknown> {
     if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-      fail(`${where}: ожидался объект`);
+      fail(`${where}: expected an object`);
     }
     return value as Record<string, unknown>;
   }
@@ -196,21 +196,21 @@ export class LoadConfig {
     const unknown = Object.keys(body).filter((key) => !allowed.includes(key));
     if (unknown.length > 0) {
       fail(
-        `${where}: неизвестный ключ ${unknown.map((key) => `«${key}»`).join(', ')} (допустимы: ${allowed.join(', ')})`,
+        `${where}: unknown key ${unknown.map((key) => `"${key}"`).join(', ')} (allowed: ${allowed.join(', ')})`,
       );
     }
   }
 
   private static string(value: unknown, where: string, fail: (detail: string) => never): void {
     if (typeof value !== 'string' || value.trim() === '') {
-      fail(`${where}: ожидалась непустая строка`);
+      fail(`${where}: expected a non-empty string`);
     }
   }
 
   private static url(value: unknown, where: string, fail: (detail: string) => never): void {
     LoadConfig.string(value, where, fail);
     if (!URL.canParse(value as string) || !/^https?:$/.test(new URL(value as string).protocol)) {
-      fail(`${where}: ожидался адрес http(s), получено «${String(value)}»`);
+      fail(`${where}: expected an http(s) URL, got "${String(value)}"`);
     }
   }
 
@@ -224,7 +224,7 @@ export class LoadConfig {
       return;
     }
     if (!Array.isArray(value) || value.some((item) => typeof item !== 'string' || !allowed.includes(item))) {
-      fail(`${where}: ожидался массив из ${allowed.join(', ')}`);
+      fail(`${where}: expected an array of ${allowed.join(', ')}`);
     }
   }
 }

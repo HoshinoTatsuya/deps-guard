@@ -1,9 +1,9 @@
-/** Что ставится по записи `ключ: спецификатор`: настоящее имя пакета и диапазон. */
+/** What an entry `key: specifier` installs: the real package name and the range. */
 export interface PackageTarget {
-  /** Имя пакета в реестре: у `npm:`-алиаса — имя цели, а не ключ. */
+  /** The package name in the registry: for an `npm:` alias, the target name, not the key. */
   readonly name: string;
-  /** Диапазон версии (у алиаса — часть после `имя@`; пусто — тег latest). */
+  /** The version range (for an alias, the part after `name@`; empty means the latest tag). */
   readonly range: string;
-  /** Имя цели отличается от ключа package.json. */
+  /** The target name differs from the package.json key. */
   readonly aliased: boolean;
 }

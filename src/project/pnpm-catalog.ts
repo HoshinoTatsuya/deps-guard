@@ -1,13 +1,13 @@
 import type { YamlObject } from '../types/yaml-object.type';
 
 /**
- * Спецификатор `catalog:[имя]` → запись каталога (`catalog` — каталог по
- * умолчанию, `catalogs.<имя>`): pnpm — pnpm-workspace.yaml, yarn 4.10+ —
- * `.yarnrc.yml` (те же ключи). Протокол — без учёта регистра, как у
- * остальных протоколов.
+ * The `catalog:[name]` specifier → the catalog entry (`catalog` is the default
+ * catalog, `catalogs.<name>`): pnpm uses pnpm-workspace.yaml, yarn 4.10+
+ * uses `.yarnrc.yml` (the same keys). The protocol is case-insensitive, like
+ * the other protocols.
  */
 export class PnpmCatalog {
-  /** `range: undefined` — записи нет; `undefined` — спецификатор не `catalog:`. */
+  /** `range: undefined` means no entry; `undefined` means the specifier is not `catalog:`. */
   public static lookup(
     settings: YamlObject,
     name: string,
@@ -27,7 +27,7 @@ export class PnpmCatalog {
     const value = fromDefault ?? own(own(settings.catalogs, catalogName), name);
     const label = catalogName === 'default' ? 'catalog' : `catalogs.${catalogName}`;
     return typeof value === 'string'
-      ? { range: value, label: `${label}: «${value}»` }
-      : { range: undefined, label: `в ${file} нет ${label}.${name}` };
+      ? { range: value, label: `${label}: "${value}"` }
+      : { range: undefined, label: `no ${label}.${name} in ${file}` };
   }
 }

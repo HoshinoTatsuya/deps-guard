@@ -5,24 +5,24 @@ import { InputUnreadableError } from '../input-unreadable.error';
 import type { Lockfile } from '../types/lockfile.type';
 
 /**
- * Каталоги проектов workspace по шаблонам самого менеджера: pnpm — `packages`
- * из pnpm-workspace.yaml, npm и yarn — `workspaces` корневого package.json.
- * Проверяется каталог, а не список из lock-файла: проект, которого lock-файл
- * не знает (yarn 1 не хранит проекты вовсе, устаревший lock pnpm/npm), иначе
- * не судит ни одно правило.
+ * Workspace project directories by the manager's own patterns: pnpm uses `packages`
+ * from pnpm-workspace.yaml, npm and yarn use `workspaces` of the root package.json.
+ * The directory is checked, not the list from the lockfile: a project the lockfile
+ * does not know (yarn 1 does not store projects at all, a stale pnpm/npm lock) would otherwise
+ * be judged by no rule.
  *
- * Поддержаны `*`, `?`, `**` и исключение `!шаблон`; прочий синтаксис glob,
- * `\\` (на Windows — разделитель, на POSIX — экранирование), шаблон вне корня
- * (`../x`, `/x`) — отказ, а не «ничего не совпало». `*` и `**` не заходят в
- * скрытые каталоги, а явный сегмент `.tools/*` — заходит (так у менеджеров);
- * `node_modules` не обходится никогда, у pnpm — ещё `bower_components`,
- * `test` и `tests` (так ищет проекты сам pnpm).
+ * Supported are `*`, `?`, `**` and the `!pattern` exclusion; any other glob syntax,
+ * `\\` (a separator on Windows, an escape on POSIX), a pattern outside the root
+ * (`../x`, `/x`) are refused, not "nothing matched". `*` and `**` do not enter
+ * hidden directories, while an explicit segment `.tools/*` does (as in the managers);
+ * `node_modules` is never walked, for pnpm also `bower_components`,
+ * `test` and `tests` (that is how pnpm itself looks for projects).
  *
- * На диске обходятся и скрытые каталоги (как в списке файлов git-ревизии
- * базы: иначе база и рабочее дерево судились бы разными выборками). Каталог-
- * ссылка и каталог глубже {@link WorkspaceDirs.MAX_DEPTH}, до которых
- * дотягивается шаблон, — «не прочитано»: что в них увидит менеджер, гейт не
- * проверял.
+ * Hidden directories are walked on disk too (as in the file list of the git revision
+ * of the base: otherwise the base and the working tree would be judged by different selections). A directory
+ * link and a directory deeper than {@link WorkspaceDirs.MAX_DEPTH} that the pattern
+ * reaches are "not read": the gate did not check what the manager
+ * will see in them.
  */
 export class WorkspaceDirs {
   public static readonly MAX_DEPTH = 32;
@@ -44,7 +44,7 @@ export class WorkspaceDirs {
       return [];
     }
     if (!Array.isArray(raw) || raw.some((item) => typeof item !== 'string')) {
-      throw new InputUnreadableError(label, `${key}: ожидался список шаблонов каталогов`);
+      throw new InputUnreadableError(label, `${key}: expected a list of directory patterns`);
     }
     for (const pattern of raw as string[]) {
       const body = pattern.replace(/^!/, '');
@@ -57,14 +57,14 @@ export class WorkspaceDirs {
       ) {
         throw new InputUnreadableError(
           label,
-          `${key}: шаблон «${pattern}» вне поддерживаемого подмножества (*, ?, **, !исключение; путь внутри корня, разделитель «/»)`,
+          `${key}: pattern "${pattern}" is outside the supported subset (*, ?, **, !exclusion; a path inside the root, the "/" separator)`,
         );
       }
     }
     return raw as string[];
   }
 
-  /** Каталоги из `dirs`, подходящие под шаблоны (корень `.` не входит: он проверяется всегда). */
+  /** Directories from `dirs` matching the patterns (the root `.` is not included: it is always checked). */
   public static match(
     kind: Lockfile['kind'],
     patterns: readonly string[],
@@ -87,9 +87,9 @@ export class WorkspaceDirs {
   }
 
   /**
-   * Каталоги с package.json на диске (относительно корня) и каталоги, которые
-   * не прочитаны: ссылки (не открываются) и глубже {@link MAX_DEPTH}.
-   * `node_modules` и `.git` не обходятся.
+   * Directories with package.json on disk (relative to the root) and directories that
+   * were not read: links (not opened) and deeper than {@link MAX_DEPTH}.
+   * `node_modules` and `.git` are not walked.
    */
   public static onDisk(root: string): { dirs: string[]; unread: string[] } {
     const found: string[] = [];
@@ -121,7 +121,7 @@ export class WorkspaceDirs {
     return { dirs: found.sort(), unread: unread.sort() };
   }
 
-  /** Каталоги из `dirs`, в которые (или под которые) дотягивается шаблон включения. */
+  /** Directories from `dirs` that an inclusion pattern reaches (or reaches below). */
   public static reachable(
     kind: Lockfile['kind'],
     patterns: readonly string[],
@@ -138,7 +138,7 @@ export class WorkspaceDirs {
     });
   }
 
-  /** Каталоги с package.json по списку файлов (ревизия git). */
+  /** Directories with package.json by the file list (a git revision). */
   public static fromFiles(files: readonly string[]): string[] {
     return files
       .filter((file) => file.endsWith('/package.json'))
@@ -147,7 +147,7 @@ export class WorkspaceDirs {
   }
 
   private static npmWorkspaces(value: unknown): unknown {
-    // yarn 1 допускает и форму `{ "packages": [...], "nohoist": [...] }`.
+    // yarn 1 also allows the form `{ "packages": [...], "nohoist": [...] }`.
     return typeof value === 'object' && value !== null && !Array.isArray(value)
       ? (value as { packages?: unknown }).packages
       : value;
@@ -166,14 +166,14 @@ export class WorkspaceDirs {
     return kind === 'pnpm' ? ['node_modules', 'bower_components', 'test', 'tests'] : ['node_modules'];
   }
 
-  /** Шаблон совпадает с `path` или с каким-то каталогом под ним. */
+  /** The pattern matches `path` or some directory below it. */
   private static reaches(pattern: readonly string[], path: readonly string[]): boolean {
     const [head, ...rest] = pattern;
     if (path.length === 0) {
       return true;
     }
     if (head === '**') {
-      // `**` не заходит в скрытые каталоги, но дальше шаблона может стоять явный сегмент на «.».
+      // `**` does not enter hidden directories, but an explicit segment starting with "." may follow in the pattern.
       return !path.some((segment) => segment.startsWith('.')) || WorkspaceDirs.reaches(rest, path);
     }
     const name = path[0] as string;

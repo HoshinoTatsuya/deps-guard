@@ -1,6 +1,6 @@
 import { Cli } from './cli';
 
-/** Точка входа bin: аргументы, каталог и окружение процесса. */
+/** The bin entry point: arguments, directory and process environment. */
 void Cli.main(process.argv.slice(2), {
   cwd: process.cwd(),
   env: process.env,

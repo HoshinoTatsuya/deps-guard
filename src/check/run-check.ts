@@ -30,17 +30,17 @@ import type { VersionCatalogs } from '../types/version-catalogs.type';
 import type { YamlDocument } from '../types/yaml-document.type';
 
 /**
- * Проверка проекта всеми правилами. Непрочитанный вход (настройка, lock-файл,
- * package.json) — отчёт с вердиктом `broken` у входа и у каждого правила:
- * ни одно правило не считается пройденным на непрочитанных данных. Исключение
- * внутри правила — `broken` этого правила, а не падение всего гейта и не пропуск.
+ * Checking the project with all rules. An unread input (the configuration, the lockfile,
+ * package.json) gives a report with the `broken` verdict on the input and on every rule:
+ * no rule counts as passed on unread data. An exception
+ * inside a rule is `broken` for that rule, not a crash of the whole gate and not a skip.
  */
 export class RunCheck {
   public static readonly TOOL = 'deps-guard';
 
   /**
-   * `.yarnrc.yml` для каталогов версий; непрочитанный файл называют правила,
-   * которые читают его настройки (скрипты, реестр), — здесь он не вход гейта.
+   * `.yarnrc.yml` for version catalogs; an unread file is named by the rules,
+   * that read its settings (scripts, registry); here it is not a gate input.
    */
   private static yarnrcOrNothing(root: string): YamlDocument | undefined {
     try {
@@ -93,20 +93,20 @@ export class RunCheck {
       }
     }
     if (options.metadata) {
-      // Как и битый кэш: непрочитанный вход — `broken` свежести, а не исключение (контракт check).
+      // As with a broken cache: an unread input is `broken` for freshness, not an exception (the check contract).
       try {
-        for (const [name, entry] of MetadataCache.fromObject({ ...options.metadata }, 'параметр metadata')) {
+        for (const [name, entry] of MetadataCache.fromObject({ ...options.metadata }, 'metadata parameter')) {
           metadata.set(name, entry);
         }
       } catch (error) {
-        pending.push(RunCheck.broken('freshness', 'параметр metadata', (error as Error).message));
+        pending.push(RunCheck.broken('freshness', 'metadata parameter', (error as Error).message));
       }
     }
     let popular: readonly string[] | undefined;
     const context = {
       root,
       config,
-      configPath: options.config ? '<параметр config>' : LoadConfig.FILE,
+      configPath: options.config ? '<config parameter>' : LoadConfig.FILE,
       lock,
       manifests,
       ...(pnpmWorkspace === undefined ? {} : { pnpmWorkspace }),
@@ -151,7 +151,7 @@ export class RunCheck {
                 verdict: 'violation',
                 path: context.configPath,
                 subject: `disabled.${rule.id}`,
-                reason: `причина отключения короче ${MIN_REASON_LENGTH} знаков: правило не отключено`,
+                reason: `the disable reason is shorter than ${MIN_REASON_LENGTH} characters: the rule is not disabled`,
               },
             ];
       let checked = 0;
@@ -167,10 +167,10 @@ export class RunCheck {
                 verdict: 'broken',
                 path: error.path,
                 ...(error.line === undefined ? {} : { line: error.line }),
-                subject: 'вход правила',
+                subject: 'rule input',
                 reason: error.message,
               }
-            : RunCheck.broken(rule.id, lock.path, `правило не выполнено: ${(error as Error).message}`),
+            : RunCheck.broken(rule.id, lock.path, `the rule did not run: ${(error as Error).message}`),
         );
       }
       own.push(...pending.filter((finding) => finding.rule === rule.id));
@@ -190,9 +190,9 @@ export class RunCheck {
   }
 
   /**
-   * Переменные `YARN_*` окружения гейта: yarn (1 и 2+) берёт их поверх файлов
-   * настроек проекта (реестр, скрипты, checksum), а гейт их не судит. Имена —
-   * в предупреждение, значения не читаются (там бывают токены).
+   * `YARN_*` variables of the gate environment: yarn (1 and 2+) takes them on top of the project
+   * settings files (registry, scripts, checksum), and the gate does not judge them. The names
+   * go into a warning, the values are not read (they may contain tokens).
    */
   public static envWarnings(lock: Lockfile, env: Readonly<Record<string, string | undefined>>): string[] {
     if (lock.kind !== 'yarn' && lock.kind !== 'yarn-berry') {
@@ -204,7 +204,7 @@ export class RunCheck {
     return names.length === 0
       ? []
       : [
-          `в окружении гейта заданы ${names.join(', ')}: yarn берёт их поверх настроек проекта, а гейт их не судит — проверьте окружение CI, где ставятся зависимости`,
+          `the gate environment sets ${names.join(', ')}: yarn takes them on top of the project settings, and the gate does not judge them; check the CI environment where dependencies are installed`,
         ];
   }
 
@@ -224,7 +224,7 @@ export class RunCheck {
       verdict: 'broken',
       path: error.path,
       ...(error.line === undefined ? {} : { line: error.line }),
-      subject: 'вход гейта',
+      subject: 'gate input',
       reason: error.message,
     };
     const rules: RuleSummary[] = (Object.keys(RULE) as RuleId[]).map((rule) => ({

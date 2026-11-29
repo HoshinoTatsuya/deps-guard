@@ -4,23 +4,23 @@ import { join } from 'node:path';
 import { InputUnreadableError } from '../input-unreadable.error';
 
 /**
- * Ключи верхнего уровня `.npmrc` и `.yarnrc` проекта — так, как их читает
- * менеджер. Читаются ТОЛЬКО ключи, которые принял `wanted`: в тех же файлах
- * лежат токены реестров, остальные строки не разбираются и никуда не
- * выводятся. Повтор ключа — действует последний.
+ * Top-level keys of the project's `.npmrc` and `.yarnrc`, the way the manager
+ * reads them. ONLY the keys `wanted` accepted are read: the same files
+ * hold registry tokens, the other lines are not parsed and are not
+ * output anywhere. A repeated key: the last one wins.
  *
- * `.npmrc` — формат ini (пакет `ini`, им читают npm, pnpm до 11 и yarn 1):
- * строки делит и CR, и LF; комментарий — строка с `;`/`#` в начале и хвост
- * значения после неэкранированного `;`/`#`; ключ и значение без пробелов по
- * краям, в кавычках — без кавычек; ключ без `=` — `true`.
- * `.yarnrc` — формат yarn 1: `ключ значение`, ключ и значение в кавычках или
- * без, ключ можно с `--`, хвост — комментарий `#`.
+ * `.npmrc` is the ini format (the `ini` package, read by npm, pnpm before 11 and yarn 1):
+ * lines are split by both CR and LF; a comment is a line starting with `;`/`#` and the tail
+ * of a value after an unescaped `;`/`#`; the key and the value without spaces at the
+ * edges, in quotes without the quotes; a key without `=` is `true`.
+ * `.yarnrc` is the yarn 1 format: `key value`, the key and the value in quotes or
+ * without, the key may have `--`, the tail is a `#` comment.
  *
- * Нужный ключ, который менеджеры читают по-разному или который не разобран, —
- * отказ {@link InputUnreadableError}, а не догадка: в `.npmrc` — после
- * заголовка секции `[…]` (npm и pnpm до 11 его на верхнем уровне не видят,
- * pnpm 12 берёт) и с суффиксом массива `[]`; в `.yarnrc` — строка с отступом
- * (вложенный ключ yarn настройкой не считает) и строка не по формату.
+ * A needed key that managers read differently or that was not parsed is
+ * refused with {@link InputUnreadableError}, not guessed: in `.npmrc`, after a
+ * section header `[…]` (npm and pnpm before 11 do not see it at the top level,
+ * pnpm 12 takes it) and with the array suffix `[]`; in `.yarnrc`, an indented line
+ * (yarn does not count a nested key as a setting) and a line not in the format.
  */
 export class RcFile {
   public static read(
@@ -39,8 +39,8 @@ export class RcFile {
   ): Map<string, { value: string; line: number }> {
     const found = new Map<string, { value: string; line: number }>();
     let section: string | undefined;
-    // BOM в начале файла менеджеры отбрасывают (yarn 1 — явно, ini npm — trim ключа):
-    // в .yarnrc он иначе читался бы отступом, и первая строка — вложенным ключом.
+    // Managers drop a BOM at the start of the file (yarn 1 explicitly, npm ini by trimming the key):
+    // in .yarnrc it would otherwise read as an indent, and the first line as a nested key.
     text
       .replace(/^\uFEFF/, '')
       .split(/\r\n|\r|\n/)
@@ -59,26 +59,26 @@ export class RcFile {
         };
         if (section !== undefined) {
           refuse(
-            `ключ в секции ${section}: npm и pnpm до 11 его не читают, pnpm 12 читает — вынесите над секциями`,
+            `key in section ${section}: npm and pnpm before 11 do not read it, pnpm 12 does; move it above the sections`,
           );
         }
         if (entry.key.endsWith('[]')) {
-          refuse('ключ-массив «[]»: значение настройки не одно — запишите одной строкой без «[]»');
+          refuse('array key "[]": the setting value is not single; write it as one line without "[]"');
         }
         if (entry.nested) {
           refuse(
-            'строка с отступом — вложенный ключ, yarn его настройкой не считает; уберите отступ или строку',
+            'an indented line is a nested key, yarn does not count it as a setting; remove the indent or the line',
           );
         }
         if (entry.value === undefined) {
-          refuse('строка не разобрана (ожидалось «ключ значение»)');
+          refuse('line not parsed (expected "key value")');
         }
         found.set(entry.key, { value: entry.value as string, line });
       });
     return found;
   }
 
-  /** Строка ini: `ключ = значение`; комментарий и пустая строка — `undefined`. */
+  /** An ini line: `key = value`; a comment and an empty line give `undefined`. */
   private static iniEntry(raw: string): { key: string; value: string; nested: boolean } | undefined {
     if (/^\s*(?:[;#]|$)/.test(raw)) {
       return undefined;
@@ -88,7 +88,7 @@ export class RcFile {
     return { key, value: at < 0 ? 'true' : RcFile.iniValue(raw.slice(at + 1)), nested: false };
   }
 
-  /** Значение ini: в кавычках — содержимое; иначе до неэкранированного `;`/`#`; `\;` `\#` `\\` — знаки. */
+  /** An ini value: in quotes, the contents; otherwise up to an unescaped `;`/`#`; `\;` `\#` `\\` are characters. */
   private static iniValue(text: string): string {
     const value = text.trim();
     const quoted = /^"(.*)"$/.exec(value) ?? /^'(.*)'$/.exec(value);
@@ -120,8 +120,8 @@ export class RcFile {
   }
 
   /**
-   * Строка `.yarnrc`: `[--]ключ значение [# комментарий]`. Не по формату —
-   * `value: undefined` (вызывающий откажет, если ключ нужный).
+   * A `.yarnrc` line: `[--]key value [# comment]`. Not in the format gives
+   * `value: undefined` (the caller refuses if the key is needed).
    */
   private static yarnEntry(raw: string): { key: string; value?: string; nested: boolean } | undefined {
     if (/^\s*(?:#|$)/.test(raw)) {
@@ -135,7 +135,7 @@ export class RcFile {
     }
     const key = match[2] as string;
     const nested = (match[1] as string) !== '';
-    // `ключ: значение` — форма вложенного блока yarn, а не настройка: читается ли она, не угадываем.
+    // `key: value` is the form of a yarn nested block, not a setting: we do not guess whether it is read.
     return key.endsWith(':')
       ? { key: key.slice(0, -1), nested }
       : { key: RcFile.yarnToken(key), value: RcFile.yarnToken(match[3] as string), nested };

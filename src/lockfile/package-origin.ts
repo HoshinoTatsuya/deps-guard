@@ -4,18 +4,18 @@ import type { PackageSource } from '../types/package-source.type';
 import type { PackageTarget } from '../types/package-target.type';
 
 /**
- * Единственное место, где из записи lock-файла или спецификатора package.json
- * выводится, ЧТО за пакет ставится и ОТКУДА: настоящее имя (у `npm:`-алиаса —
- * имя цели, а не ключ), диапазон и источник. Разборщики npm, pnpm и yarn и
- * правила берут это отсюда: алиас, разобранный в одном месте и не разобранный
- * в другом, — пакет, который правило судит под чужим именем.
+ * The only place where a lockfile entry or a package.json specifier
+ * yields WHAT package is installed and FROM WHERE: the real name (for an `npm:` alias
+ * the target name, not the key), the range and the source. The npm, pnpm and yarn parsers and
+ * the rules take this from here: an alias parsed in one place and not parsed
+ * in another is a package the rule judges under a foreign name.
  */
 export class PackageOrigin {
   /**
-   * Цель зависимости `ключ: спецификатор` (протокол — без учёта регистра, как
-   * у npm: `NPM:` — тоже алиас): у `npm:имя@диапазон` — имя и
-   * диапазон цели; у `jsr:` — имя пакета JSR в реестре npm (`@jsr/scope__name`);
-   * иначе — ключ и спецификатор как есть.
+   * The target of a dependency `key: specifier` (the protocol is case-insensitive, as
+   * in npm: `NPM:` is an alias too): for `npm:name@range`, the name and
+   * range of the target; for `jsr:`, the JSR package name in the npm registry (`@jsr/scope__name`);
+   * otherwise the key and the specifier as is.
    */
   public static target(key: string, specifier: string): PackageTarget {
     const spec = specifier.trim();
@@ -41,8 +41,8 @@ export class PackageOrigin {
   }
 
   /**
-   * Диапазон цели у `npm:имя[@диапазон]` и `jsr:[@scope/имя@]диапазон`
-   * (пусто — тег latest); `undefined` — спецификатор не алиас или не разобран.
+   * The target range of `npm:name[@range]` and `jsr:[@scope/name@]range`
+   * (empty means the latest tag); `undefined` means the specifier is not an alias or not parsed.
    */
   public static rangeOf(specifier: string): string | undefined {
     const spec = specifier.trim();
@@ -57,7 +57,7 @@ export class PackageOrigin {
     return undefined;
   }
 
-  /** Селектор yarn `ключ@спецификатор` → ключ и цель; `undefined` — не селектор. */
+  /** A yarn selector `key@specifier` → the key and the target; `undefined` means not a selector. */
   public static ofSelector(
     selector: string,
   ): (PackageTarget & { key: string; specifier: string }) | undefined {
@@ -73,10 +73,10 @@ export class PackageOrigin {
   }
 
   /**
-   * Источник по адресу `resolved` (npm, yarn): адреса нет — реестр по
-   * умолчанию; `git+…`, `git://`, `ssh://`, `git@хост:`, `github:` и т. п. —
-   * git (коммит после `#`); `file:` — локальный архив или каталог; http(s) —
-   * архив по адресу. Схема — без учёта регистра. Прочее — `unknown`.
+   * The source by the `resolved` URL (npm, yarn): no URL means the default
+   * registry; `git+…`, `git://`, `ssh://`, `git@host:`, `github:` and so on are
+   * git (the commit after `#`); `file:` is a local archive or directory; http(s) is
+   * an archive by URL. The scheme is case-insensitive. Anything else is `unknown`.
    */
   public static fromUrl(resolved: string | undefined): PackageSource {
     if (resolved === undefined || resolved === '') {
@@ -86,7 +86,7 @@ export class PackageOrigin {
       /^(?:git\+|git:\/\/|ssh:\/\/|github:|gitlab:|bitbucket:|gist:|[\w.-]+@[\w.-]+:(?!\/\/))/i.test(
         resolved,
       ) ||
-      // yarn 1 считает git-адресом и http(s) с `.git` в конце пути (до `#`).
+      // yarn 1 also treats http(s) with `.git` at the end of the path (before `#`) as a git URL.
       /^https?:\/\/[^#]+\.git(?:#.*)?$/i.test(resolved)
     ) {
       const hash = resolved.indexOf('#');
@@ -107,15 +107,15 @@ export class PackageOrigin {
   }
 
   /**
-   * Источник по спецификатору package.json (или yarn.lock без адреса) — так,
-   * как его классифицирует npm (npm-package-arg): протокол без учёта регистра;
-   * `link:` — ссылка от каталога `importer`; `npm:`/`jsr:` — реестр; `file:` и
-   * путь (`./x`, `../x`, `/x`, `~/x`, `C:\x`, любой спецификатор со слэшем,
-   * кроме `владелец/репозиторий`, и архив `.tgz`) — архив или каталог;
-   * `git+…`, `git://`, `ssh://`, `github:` и т. п., `user@хост:путь` и
-   * `владелец/репозиторий[#ref]` — git; http(s) — архив по адресу; прочая схема и
-   * `workspace:`/`catalog:`/`portal:`/`patch:`/`exec:` — `unknown`; остальное —
-   * диапазон, тег или версия реестра.
+   * The source by a package.json specifier (or a yarn.lock without a URL), the way
+   * npm classifies it (npm-package-arg): the protocol is case-insensitive;
+   * `link:` is a link from the `importer` directory; `npm:`/`jsr:` is a registry; `file:` and
+   * a path (`./x`, `../x`, `/x`, `~/x`, `C:\x`, any specifier with a slash
+   * except `owner/repository`, and a `.tgz` archive) is an archive or a directory;
+   * `git+…`, `git://`, `ssh://`, `github:` and so on, `user@host:path` and
+   * `owner/repository[#ref]` are git; http(s) is an archive by URL; any other scheme and
+   * `workspace:`/`catalog:`/`portal:`/`patch:`/`exec:` are `unknown`; the rest is
+   * a registry range, tag or version.
    */
   public static fromSpecifier(specifier: string, importer = '.'): PackageSource {
     const spec = specifier.trim();
@@ -155,9 +155,9 @@ export class PackageOrigin {
   }
 
   /**
-   * Цель ссылки `link:` от корня проекта. Абсолютный путь (POSIX, `C:\…`,
-   * `\\сервер\…`) остаётся абсолютным: `posix.join('.', '/etc/x')` дал бы
-   * `etc/x` — путь внутри репозитория.
+   * The target of a `link:` link from the project root. An absolute path (POSIX, `C:\…`,
+   * `\\server\…`) stays absolute: `posix.join('.', '/etc/x')` would give
+   * `etc/x`, a path inside the repository.
    */
   public static linkTarget(importer: string, path: string): string {
     return PackageOrigin.isAbsolute(path) ? path : posix.normalize(posix.join(importer, path));
@@ -172,14 +172,14 @@ export class PackageOrigin {
   }
 
   /**
-   * `npm:` с диапазоном без имени (`npm:^1.0.0`, `npm:1.2.3` — так пишет yarn
-   * 2+): тот же пакет под своим ключом, а не пакет с именем `^1.0.0`.
+   * `npm:` with a range without a name (`npm:^1.0.0`, `npm:1.2.3`, as yarn
+   * 2+ writes it): the same package under its own key, not a package named `^1.0.0`.
    */
   private static isBareRange(text: string): boolean {
     return !text.includes('@') && /^(?:[\^~<>=*]|v?\d|[xX](?:$|\.))/.test(text);
   }
 
-  /** `имя@диапазон` или `@scope/имя@диапазон`; без `@диапазон` — пустой диапазон (тег latest). */
+  /** `name@range` or `@scope/name@range`; without `@range` an empty range (the latest tag). */
   private static splitNameRange(text: string): { name: string; range: string } | undefined {
     const at = text.startsWith('@') ? text.indexOf('@', text.indexOf('/') + 1) : text.indexOf('@');
     const name = at > 0 ? text.slice(0, at) : text;

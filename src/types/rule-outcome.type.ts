@@ -1,6 +1,6 @@
 import type { Finding } from './finding.type';
 
-/** Результат правила: находки и размер рассмотренной выборки. */
+/** A rule result: findings and the size of the examined sample. */
 export interface RuleOutcome {
   readonly findings: readonly Finding[];
   readonly checked: number;

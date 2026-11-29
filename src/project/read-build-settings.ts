@@ -9,38 +9,38 @@ import { RcFile } from './rc-file';
 import { YarnrcYml } from './yarnrc-yml';
 
 /**
- * Решения о install-скриптах — ровно из тех источников, которые читает
- * менеджер этой версии (замер на pnpm 9.15, 11.1, 12.4 и yarn 1.22):
+ * Decisions on install scripts come exactly from the sources the manager of this
+ * version reads (measured on pnpm 9.15, 11.1, 12.4 and yarn 1.22):
  *
- * - npm — `ignore-scripts=true` в `.npmrc`;
- * - yarn 1 — `ignore-scripts true` в `.yarnrc` (`.npmrc` yarn 1 для этого НЕ
- *   читает и выполняет postinstall);
- * - pnpm < 10 — поле `pnpm` package.json (`onlyBuiltDependencies`,
- *   `onlyBuiltDependenciesFile`, `neverBuiltDependencies`) и `ignore-scripts`
- *   в `.npmrc`; pnpm-workspace.yaml эти версии для настроек не читают;
- * - pnpm 11+ — только pnpm-workspace.yaml: `allowBuilds`,
- *   `dangerouslyAllowAllBuilds`, `ignoreScripts`. Поле `pnpm` package.json,
- *   `.npmrc` и ключи `onlyBuiltDependencies`/`neverBuiltDependencies`/
- *   `ignoredBuiltDependencies` они не читают;
- * - pnpm 12.11+ — ещё `permissions.<ключ>.build` (true/false): запись того же
- *   ключа, что в `allowBuilds`, перекрывает его; разные ключи одного пакета
- *   (`имя` и `имя@версия`) — запрет сильнее (замер pnpm 12.11.0 и 12.21.0);
- *   строка вместо булева — решения нет; pnpm 12.10 и младше `permissions` не
- *   читают (предупреждение «not recognized»);
- * - pnpm 10 и незафиксированная версия — все источники разом;
- * - yarn 2+ — `enableScripts` в `.yarnrc.yml` (false — скрипты остальных
- *   запрещены) и `dependenciesMeta.<пакет[@версия]>.built` корневого
- *   package.json (true — разрешён и при `enableScripts: false`, false —
- *   запрещён); замер на yarn 4.0.2–4.18.1. Без `enableScripts` решает формат
- *   yarn.lock: 9+ пишет yarn 4.14+, у которого скрипты по умолчанию запрещены
- *   (а младший yarn в CI такой файл не примет — `--immutable` откажет); 8 и
- *   младше — скрипты разрешены (yarn 4.14+ на таком файле сам дописывает
- *   `enableScripts: true`). При `enableImmutableInstalls: false` формат
- *   поколение yarn не доказывает. `.npmrc` и `.yarnrc` yarn 2+ не читает.
+ * - npm: `ignore-scripts=true` in `.npmrc`;
+ * - yarn 1: `ignore-scripts true` in `.yarnrc` (yarn 1 does NOT read `.npmrc` for this
+ *   and runs postinstall);
+ * - pnpm < 10: the `pnpm` field of package.json (`onlyBuiltDependencies`,
+ *   `onlyBuiltDependenciesFile`, `neverBuiltDependencies`) and `ignore-scripts`
+ *   in `.npmrc`; these versions do not read pnpm-workspace.yaml for settings;
+ * - pnpm 11+: only pnpm-workspace.yaml: `allowBuilds`,
+ *   `dangerouslyAllowAllBuilds`, `ignoreScripts`. The `pnpm` field of package.json,
+ *   `.npmrc` and the keys `onlyBuiltDependencies`/`neverBuiltDependencies`/
+ *   `ignoredBuiltDependencies` are not read by them;
+ * - pnpm 12.11+: also `permissions.<key>.build` (true/false): an entry for the same
+ *   key as in `allowBuilds` overrides it; different keys of one package
+ *   (`name` and `name@version`): the ban is stronger (measured on pnpm 12.11.0 and 12.21.0);
+ *   a string instead of a boolean is no decision; pnpm 12.10 and older do not read
+ *   `permissions` (the "not recognized" warning);
+ * - pnpm 10 and an unpinned version: all sources at once;
+ * - yarn 2+: `enableScripts` in `.yarnrc.yml` (false means scripts of the others
+ *   are forbidden) and `dependenciesMeta.<package[@version]>.built` of the root
+ *   package.json (true means allowed even with `enableScripts: false`, false means
+ *   forbidden); measured on yarn 4.0.2–4.18.1. Without `enableScripts` the yarn.lock
+ *   format decides: 9+ is written by yarn 4.14+, where scripts are forbidden by default
+ *   (and an older yarn in CI will not accept such a file: `--immutable` refuses); 8 and
+ *   older mean scripts are allowed (yarn 4.14+ on such a file appends
+ *   `enableScripts: true` itself). With `enableImmutableInstalls: false` the format
+ *   does not prove the yarn generation. yarn 2+ does not read `.npmrc` and `.yarnrc`.
  *
- * Заданный, но не читаемый этой версией ключ решением не считается и
- * называется в находке. Из `.npmrc` и `.yarnrc` читаются только названные
- * ключи: там же лежат токены реестров.
+ * A key that is set but not read by this version does not count as a decision and
+ * is named in the finding. From `.npmrc` and `.yarnrc` only the named keys are read:
+ * the same files hold registry tokens.
  */
 export class ReadBuildSettings {
   private static readonly ALL_KEYS = [
@@ -66,7 +66,7 @@ export class ReadBuildSettings {
     'ignoreScripts',
   ] as const;
 
-  /** pnpm 12.11+: `permissions` (решение `build` перекрывает `allowBuilds`). */
+  /** pnpm 12.11+: `permissions` (the `build` decision overrides `allowBuilds`). */
   private static readonly PNPM12_11_KEYS = [...ReadBuildSettings.PNPM11_KEYS, 'permissions'] as const;
 
   public static read(
@@ -109,7 +109,9 @@ export class ReadBuildSettings {
       const yarnrc = RcFile.read(root, '.yarnrc', (key) => key === 'ignore-scripts');
       ignoreScripts = yarnrc.get('ignore-scripts')?.value === 'true';
       if (npmrc.has('ignore-scripts')) {
-        unread.push('.npmrc: ignore-scripts (yarn 1 его не читает — нужен ignore-scripts true в .yarnrc)');
+        unread.push(
+          '.npmrc: ignore-scripts (yarn 1 does not read it; ignore-scripts true in .yarnrc is required)',
+        );
       }
       return {
         manager: kind,
@@ -125,7 +127,7 @@ export class ReadBuildSettings {
     const version = ReadBuildSettings.pnpmVersion(rootManifest.json);
     const major = version?.major;
     const label = version === undefined ? '?' : `${version.major}.${version.minor}`;
-    // allowBuilds и permissions.<ключ>.build — одна таблица: запись permissions перекрывает тот же ключ.
+    // allowBuilds and permissions.<key>.build are one table: a permissions entry overrides the same key.
     const decisions = new Map<string, boolean>();
     const fromPermissions = new Set<string>();
     const apply = (
@@ -144,8 +146,8 @@ export class ReadBuildSettings {
         if (!keys.includes(key)) {
           unread.push(
             key === 'permissions'
-              ? `${path}: permissions (pnpm ${label} его не читает — нужен 12.11+)`
-              : `${path}: ${key} (pnpm ${major ?? '?'} его не читает)`,
+              ? `${path}: permissions (pnpm ${label} does not read it; 12.11+ is required)`
+              : `${path}: ${key} (pnpm ${major ?? '?'} does not read it)`,
           );
           continue;
         }
@@ -153,19 +155,19 @@ export class ReadBuildSettings {
         const value = settings[key];
         if (key === 'allowBuilds') {
           if (typeof value !== 'object' || Array.isArray(value)) {
-            fail('allowBuilds: ожидалось отображение «пакет: true|false»');
+            fail('allowBuilds: expected a mapping "package: true|false"');
           }
           for (const [name, decision] of Object.entries(value as Record<string, unknown>)) {
             if (typeof decision === 'string') {
-              // Заглушка pnpm 11+ «set this to true or false» (и любая строка) — решения нет:
-              // пакет судится как пакет без решения, а не как непрочитанная настройка.
+              // The pnpm 11+ placeholder "set this to true or false" (and any string) is no decision:
+              // the package is judged as a package without a decision, not as an unread setting.
               unread.push(
-                `${path}: allowBuilds.${name} = «${decision}» — решения нет (нужно true или false)`,
+                `${path}: allowBuilds.${name} = "${decision}" — no decision (true or false is required)`,
               );
               continue;
             }
             if (decision !== true && decision !== false) {
-              fail(`allowBuilds.${name}: ожидалось true или false`);
+              fail(`allowBuilds.${name}: expected true or false`);
             }
             if (!fromPermissions.has(name)) {
               decisions.set(name, decision as boolean);
@@ -173,11 +175,11 @@ export class ReadBuildSettings {
           }
         } else if (key === 'permissions') {
           if (typeof value !== 'object' || Array.isArray(value)) {
-            fail('permissions: ожидалось отображение «пакет: { build: true|false }»');
+            fail('permissions: expected a mapping "package: { build: true|false }"');
           }
           for (const [name, entry] of Object.entries(value as Record<string, unknown>)) {
             if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) {
-              fail(`permissions.${name}: ожидалось отображение возможностей (build, skills)`);
+              fail(`permissions.${name}: expected a mapping of capabilities (build, skills)`);
             }
             const build = (entry as Record<string, unknown>).build;
             if (build === undefined || build === null) {
@@ -185,19 +187,19 @@ export class ReadBuildSettings {
             }
             if (typeof build === 'string') {
               unread.push(
-                `${path}: permissions.${name}.build = «${build}» — решения нет (нужно true или false)`,
+                `${path}: permissions.${name}.build = "${build}" — no decision (true or false is required)`,
               );
               continue;
             }
             if (build !== true && build !== false) {
-              fail(`permissions.${name}.build: ожидалось true или false`);
+              fail(`permissions.${name}.build: expected true or false`);
             }
             decisions.set(name, build as boolean);
             fromPermissions.add(name);
           }
         } else if (key === 'dangerouslyAllowAllBuilds' || key === 'ignoreScripts') {
           if (typeof value !== 'boolean') {
-            fail(`${key}: ожидалось true или false`);
+            fail(`${key}: expected true or false`);
           }
           allowAll ||= key === 'dangerouslyAllowAllBuilds' && value === true;
           ignoreScripts ||= key === 'ignoreScripts' && value === true;
@@ -205,7 +207,7 @@ export class ReadBuildSettings {
           const list =
             key === 'onlyBuiltDependenciesFile' ? ReadBuildSettings.listFile(root, value, path) : value;
           if (!Array.isArray(list) || list.some((item) => typeof item !== 'string')) {
-            fail(`${key}: ожидался список имён`);
+            fail(`${key}: expected a list of names`);
           }
           hasOnlyBuiltDependencies ||= key === 'onlyBuiltDependencies' || key === 'onlyBuiltDependenciesFile';
           for (const name of list as string[]) {
@@ -240,7 +242,7 @@ export class ReadBuildSettings {
         continue;
       }
       if (!readable) {
-        unread.push(`.npmrc: ${key} (pnpm ${major} его не читает)`);
+        unread.push(`.npmrc: ${key} (pnpm ${major} does not read it)`);
         continue;
       }
       ignoreScripts ||= key === 'ignore-scripts' && npmrcFlag(key);
@@ -274,7 +276,7 @@ export class ReadBuildSettings {
     const sources: string[] = [];
     const yarnrc = YarnrcYml.read(root);
     const enable = YarnrcYml.flag(yarnrc, 'enableScripts');
-    // Формат 9+ пишет yarn 4.14+; младший yarn в CI его не примет, пока установка неизменяемая.
+    // Format 9+ is written by yarn 4.14+; an older yarn in CI will not accept it while the install is immutable.
     let modern = format !== undefined && format >= 9;
     if (modern) {
       const immutable = YarnrcYml.flag(yarnrc, 'enableImmutableInstalls');
@@ -282,7 +284,7 @@ export class ReadBuildSettings {
         modern = false;
         if (enable === undefined) {
           unread.push(
-            `${YarnrcYml.FILE}: enableImmutableInstalls ${immutable === 'env' ? 'из переменной окружения' : 'false'} — yarn младше 4.14 поставит yarn.lock формата ${format}, переписав его, и выполнит скрипты всех: умолчание yarn 4.14+ не подтверждено`,
+            `${YarnrcYml.FILE}: enableImmutableInstalls ${immutable === 'env' ? 'from an environment variable' : 'false'} — yarn older than 4.14 will install yarn.lock of format ${format}, rewriting it, and run the scripts of everyone: the yarn 4.14+ default is not confirmed`,
           );
         }
       }
@@ -290,7 +292,7 @@ export class ReadBuildSettings {
     let blocked = false;
     let blockedByDefault = false;
     if (enable === 'env') {
-      unread.push(`${YarnrcYml.FILE}: enableScripts из переменной окружения — гейт её не видит`);
+      unread.push(`${YarnrcYml.FILE}: enableScripts from an environment variable — the gate does not see it`);
     } else if (enable !== undefined) {
       sources.push(YarnrcYml.FILE);
       blocked = !enable;
@@ -301,14 +303,11 @@ export class ReadBuildSettings {
     const meta = rootManifest.json.dependenciesMeta;
     if (meta !== undefined && meta !== null) {
       if (typeof meta !== 'object' || Array.isArray(meta)) {
-        throw new InputUnreadableError(rootManifest.path, 'dependenciesMeta: ожидалось отображение');
+        throw new InputUnreadableError(rootManifest.path, 'dependenciesMeta: expected a mapping');
       }
       for (const [name, entry] of Object.entries(meta as Record<string, unknown>)) {
         if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) {
-          throw new InputUnreadableError(
-            rootManifest.path,
-            `dependenciesMeta.${name}: ожидалось отображение`,
-          );
+          throw new InputUnreadableError(rootManifest.path, `dependenciesMeta.${name}: expected a mapping`);
         }
         if (!Object.hasOwn(entry, 'built')) {
           continue;
@@ -317,7 +316,7 @@ export class ReadBuildSettings {
         if (typeof built !== 'boolean') {
           throw new InputUnreadableError(
             rootManifest.path,
-            `dependenciesMeta.${name}.built: ожидалось true или false`,
+            `dependenciesMeta.${name}.built: expected true or false`,
           );
         }
         (built ? allow : deny).add(name);
@@ -328,19 +327,19 @@ export class ReadBuildSettings {
     }
     if (npmrcIgnore) {
       unread.push(
-        '.npmrc: ignore-scripts (yarn 2+ .npmrc не читает — нужен enableScripts: false в .yarnrc.yml)',
+        '.npmrc: ignore-scripts (yarn 2+ does not read .npmrc; enableScripts: false in .yarnrc.yml is required)',
       );
     }
     if (RcFile.read(root, '.yarnrc', (key) => key === 'ignore-scripts').has('ignore-scripts')) {
       unread.push(
-        '.yarnrc: ignore-scripts (yarn 2+ .yarnrc не читает — нужен enableScripts: false в .yarnrc.yml)',
+        '.yarnrc: ignore-scripts (yarn 2+ does not read .yarnrc; enableScripts: false in .yarnrc.yml is required)',
       );
     }
     return {
       manager: 'yarn-berry',
       allow,
       deny,
-      // Как onlyBuiltDependencies: остальные запрещены, а разрешённые списком выполняются.
+      // Like onlyBuiltDependencies: the others are forbidden, and the listed ones run.
       hasOnlyBuiltDependencies: blocked,
       allowAll: false,
       ignoreScripts: false,
@@ -352,9 +351,9 @@ export class ReadBuildSettings {
   }
 
   /**
-   * Версия pnpm (мажор и минор): `packageManager: pnpm@X.Y.Z`, иначе
-   * `devEngines.packageManager` с версией `X.Y.Z`/`^X.Y.Z` (у `^` — нижняя
-   * граница: решение читается, только если его читает КАЖДАЯ допустимая версия).
+   * The pnpm version (major and minor): `packageManager: pnpm@X.Y.Z`, otherwise
+   * `devEngines.packageManager` with the version `X.Y.Z`/`^X.Y.Z` (for `^` the lower
+   * bound: a decision is read only if EVERY allowed version reads it).
    */
   private static pnpmVersion(
     json: Readonly<Record<string, unknown>>,
@@ -378,14 +377,14 @@ export class ReadBuildSettings {
 
   private static listFile(root: string, value: unknown, path: string): unknown {
     if (typeof value !== 'string' || value.trim() === '') {
-      throw new InputUnreadableError(path, 'onlyBuiltDependenciesFile: ожидался путь к JSON-списку');
+      throw new InputUnreadableError(path, 'onlyBuiltDependenciesFile: expected a path to a JSON list');
     }
     try {
       return JSON.parse(readFileSync(join(root, value), 'utf8').replace(/^\uFEFF/, '')) as unknown;
     } catch (error) {
       throw new InputUnreadableError(
         value,
-        `onlyBuiltDependenciesFile не прочитан (${(error as Error).message})`,
+        `onlyBuiltDependenciesFile not read (${(error as Error).message})`,
       );
     }
   }

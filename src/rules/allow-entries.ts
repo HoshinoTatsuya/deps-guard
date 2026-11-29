@@ -5,12 +5,12 @@ import type { RuleId } from '../types/rule-id.type';
 import { ReasonLength } from './reason-length';
 
 /**
- * Записи допуска правила. Запись с причиной короче {@link MIN_REASON_LENGTH}
- * видимых знаков ({@link ReasonLength}) — нарушение и допуском не считается;
- * запись, которой ничего не соответствует, — «устарело» (иначе список
- * допусков только растёт и через год разрешает то, о чём никто не помнит).
- * Предмет ищется только среди собственных ключей допуска: пакет `constructor`
- * не находит в списке унаследованную функцию.
+ * Allowance entries of a rule. An entry with a reason shorter than {@link MIN_REASON_LENGTH}
+ * visible characters ({@link ReasonLength}) is a violation and does not count as an allowance;
+ * an entry that nothing matches is "stale" (otherwise the allowance list
+ * only grows and a year later allows what nobody remembers).
+ * The subject is looked up only among the own keys of the allowance: the package `constructor`
+ * does not find an inherited function in the list.
  */
 export class AllowEntries {
   public static isAllowed(allow: AllowList | undefined, subject: string): boolean {
@@ -33,7 +33,7 @@ export class AllowEntries {
             verdict: 'violation',
             path: configPath,
             subject: where,
-            reason: `причина короче ${MIN_REASON_LENGTH} знаков («${String(reason).trim()}»): допуск не принят`,
+            reason: `the reason is shorter than ${MIN_REASON_LENGTH} characters ("${String(reason).trim()}"): the allowance is not accepted`,
           },
         ];
       }
@@ -44,7 +44,7 @@ export class AllowEntries {
             verdict: 'stale',
             path: configPath,
             subject: where,
-            reason: 'устарело: допуску ничего не соответствует — удалите запись',
+            reason: 'stale: nothing matches the allowance; remove the entry',
           },
         ];
       }

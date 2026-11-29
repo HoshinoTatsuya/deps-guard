@@ -10,15 +10,15 @@ import type { RuleOutcome } from '../types/rule-outcome.type';
 import { AllowEntries } from './allow-entries';
 
 /**
- * Правило 6. Прямые зависимости проверяемых полей (`floatingRanges.fields`,
- * по умолчанию все три) — без запрещённых видов диапазона
- * (`floatingRanges.forbid`, по умолчанию все: `^`, `~`, `1.x`, `*`, `latest`,
- * `>=`). Неразобранный спецификатор — нарушение всегда. Библиотеке обычно
- * нужны диапазоны в `dependencies` — тогда `fields: ["devDependencies"]`.
+ * Rule 6. Direct dependencies of the checked fields (`floatingRanges.fields`,
+ * all three by default) have no forbidden range kinds
+ * (`floatingRanges.forbid`, all by default: `^`, `~`, `1.x`, `*`, `latest`,
+ * `>=`). An unparsed specifier is always a violation. A library usually
+ * needs ranges in `dependencies`: then `fields: ["devDependencies"]`.
  *
- * `catalog:` судится по диапазону из каталога (`catalog`, `catalogs.<имя>`):
- * pnpm — pnpm-workspace.yaml, yarn 4.10+ — `.yarnrc.yml`; записи в каталоге
- * нет — спецификатор не разобран.
+ * `catalog:` is judged by the range from the catalog (`catalog`, `catalogs.<name>`):
+ * pnpm uses pnpm-workspace.yaml, yarn 4.10+ uses `.yarnrc.yml`; no entry in the catalog
+ * means the specifier is not parsed.
  */
 export class FloatingRangeRule {
   public static readonly id = 'floating-range' as const;
@@ -47,7 +47,7 @@ export class FloatingRangeRule {
         floating.add(dep.name);
         if (kind === 'unknown' || !AllowEntries.isAllowed(section?.allow, dep.name)) {
           const shown =
-            catalog === undefined ? `«${dep.specifier}»` : `«${dep.specifier}» → ${catalog.label}`;
+            catalog === undefined ? `"${dep.specifier}"` : `"${dep.specifier}" → ${catalog.label}`;
           findings.push({
             rule: 'floating-range',
             verdict: 'violation',
@@ -56,8 +56,8 @@ export class FloatingRangeRule {
             subject: dep.name,
             reason:
               kind === 'unknown'
-                ? `спецификатор ${shown} не разобран (${dep.field})`
-                : `плавающий диапазон ${shown} (${kind}, ${dep.field}): закрепите точную версию`,
+                ? `specifier ${shown} not parsed (${dep.field})`
+                : `floating range ${shown} (${kind}, ${dep.field}): pin an exact version`,
           });
         }
       }

@@ -1,8 +1,8 @@
 /**
- * Имя и версия из ключа записи lock-файла: `имя@версия`, `@scope/имя@версия`,
- * у pnpm lockfile v6 — с ведущим `/` и суффиксом peer-зависимостей `(…)`.
- * Версия может быть адресом (`имя@https://…`, `имя@file:…`): разделитель —
- * первый `@` после имени, а имя `@` внутри не содержит.
+ * The name and version from a lockfile entry key: `name@version`, `@scope/name@version`,
+ * in pnpm lockfile v6 with a leading `/` and a peer dependency suffix `(…)`.
+ * The version can be a URL (`name@https://…`, `name@file:…`): the separator is the
+ * first `@` after the name, and the name contains no `@` inside.
  */
 export class PackageKey {
   public static split(key: string): { name: string; version: string } | undefined {

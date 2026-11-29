@@ -7,7 +7,7 @@ import { TempDir } from '../testing/temp-dir';
 import type { CheckOptions } from '../types/check-options.type';
 import { RunCheck } from './run-check';
 
-describe('RunCheck на настоящем lock-файле pnpm 12', () => {
+describe('RunCheck on a real pnpm 12 lockfile', () => {
   let dir: string;
 
   beforeEach(() => {
@@ -18,7 +18,7 @@ describe('RunCheck на настоящем lock-файле pnpm 12', () => {
     TempDir.remove(dir);
   });
 
-  it('зелёный проект: каждое правило «чисто» и рассмотрело непустую выборку; код 0', () => {
+  it('a green project: every rule is "clean" and examined a non-empty sample; code 0', () => {
     const report = RunCheck.run({ root: dir, now: GreenProject.NOW });
     expect(report.findings).toEqual([]);
     expect(report.rules.map((rule) => [rule.rule, rule.status])).toEqual([
@@ -41,7 +41,7 @@ describe('RunCheck на настоящем lock-файле pnpm 12', () => {
     expect(ExitCodeOf.report(report)).toBe(0);
   });
 
-  it('нет настройки — вход не прочитан, КАЖДОЕ правило не прочитано, код 2', () => {
+  it('no configuration: the input is not read, EVERY rule is not read, code 2', () => {
     TempDir.remove(dir);
     dir = TempDir.create();
     TempDir.copyFixture('pnpm-project/head', dir);
@@ -54,15 +54,15 @@ describe('RunCheck на настоящем lock-файле pnpm 12', () => {
     expect(ExitCodeOf.report(report)).toBe(2);
   });
 
-  it('два lock-файла — отказ: неизвестно, какой ставит CI', () => {
+  it('two lockfiles are refused: it is unknown which one CI installs with', () => {
     TempDir.write(dir, { 'package-lock.json': '{}' });
     const report = RunCheck.run({ root: dir });
     expect(report.findings.map((finding) => finding.reason)).toEqual([
-      expect.stringContaining('несколько lock-файлов'),
+      expect.stringContaining('several lockfiles'),
     ]);
   });
 
-  it('битый lock-файл — отказ с номером строки', () => {
+  it('a broken lockfile is refused with a line number', () => {
     TempDir.write(dir, { 'pnpm-lock.yaml': "lockfileVersion: '9.0'\npackages:\n  a@1: !!x {}\n" });
     const report = RunCheck.run({ root: dir });
     expect(report.findings.map((finding) => [finding.verdict, finding.path, finding.line])).toEqual([
@@ -70,18 +70,18 @@ describe('RunCheck на настоящем lock-файле pnpm 12', () => {
     ]);
   });
 
-  it('отключение с причиной — disabled; с короткой причиной — нарушение и правило работает', () => {
+  it('disabling with a reason is disabled; with a short reason, a violation and the rule works', () => {
     const config = GreenProject.config();
     const disabled = RunCheck.run({
       root: dir,
       now: GreenProject.NOW,
-      config: { ...config, disabled: { typosquatting: 'свой список популярных пакетов ещё не собран' } },
+      config: { ...config, disabled: { typosquatting: 'our own popular package list is not assembled yet' } },
     });
     expect(disabled.rules.find((rule) => rule.rule === 'typosquatting')?.status).toBe('disabled');
     const short = RunCheck.run({
       root: dir,
       now: GreenProject.NOW,
-      config: { ...config, disabled: { typosquatting: 'лень' } },
+      config: { ...config, disabled: { typosquatting: 'lazy' } },
     });
     expect(short.findings.map((finding) => [finding.rule, finding.subject])).toEqual([
       ['typosquatting', 'disabled.typosquatting'],
@@ -89,15 +89,15 @@ describe('RunCheck на настоящем lock-файле pnpm 12', () => {
     expect(short.rules.find((rule) => rule.rule === 'typosquatting')?.checked).toBeGreaterThan(0);
   });
 
-  it('битый кэш метаданных — свежесть не прочитана (а скрипты — не проверены)', () => {
+  it('a broken metadata cache: freshness is not read (and scripts are not verified)', () => {
     TempDir.write(dir, { 'deps-guard.metadata.json': '[1]' });
     const report = RunCheck.run({ root: dir, now: GreenProject.NOW });
     const statuses = Object.fromEntries(report.rules.map((rule) => [rule.rule, rule.status]));
     expect([statuses.freshness, statuses['install-script']]).toEqual(['broken', 'unverified']);
   });
 
-  /** Контракт DepsGuard.check: на непрочитанном входе — отчёт с `broken`, а не исключение. */
-  it('битый параметр metadata — свежесть не прочитана, а не исключение', () => {
+  /** The DepsGuard.check contract: on an unread input, a report with `broken`, not an exception. */
+  it('a broken metadata parameter: freshness is not read, not an exception', () => {
     const report = RunCheck.run({
       root: dir,
       now: GreenProject.NOW,
@@ -107,11 +107,11 @@ describe('RunCheck на настоящем lock-файле pnpm 12', () => {
     expect(statuses.freshness).toBe('broken');
     expect(report.findings.find((finding) => finding.rule === 'freshness')).toMatchObject({
       verdict: 'broken',
-      path: 'параметр metadata',
+      path: 'metadata parameter',
     });
   });
 
-  it('метаданные от вызывающего перекрывают кэш', () => {
+  it('metadata from the caller overrides the cache', () => {
     const fresh = {
       semver: {
         time: { '7.8.6': '2026-11-14T00:00:00Z' },

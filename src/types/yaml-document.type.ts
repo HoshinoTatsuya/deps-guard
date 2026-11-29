@@ -1,8 +1,8 @@
 import type { YamlValue } from './yaml-value.type';
 
-/** Документ YAML и номера строк ключей его отображений (для пути и строки в находке). */
+/** A YAML document and the line numbers of its mapping keys (for the path and line in a finding). */
 export interface YamlDocument {
   readonly value: YamlValue;
-  /** Строка (с 1), на которой объявлен ключ отображения; `undefined` — ключа нет. */
+  /** The line (from 1) a mapping key is declared on; `undefined` means no such key. */
   lineOf(owner: object, key: string): number | undefined;
 }

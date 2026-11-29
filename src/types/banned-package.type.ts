@@ -1,7 +1,7 @@
-/** Запись перечня запрещённых пакетов (`bannedPackages`): имя пакета в реестре и почему его нельзя ставить. */
+/** An entry of the banned package list (`bannedPackages`): the package name in the registry and why it must not be installed. */
 export interface BannedPackage {
-  /** Имя пакета в реестре (`x` или `@scope/x`), без версии и диапазона. */
+  /** The package name in the registry (`x` or `@scope/x`), without a version or range. */
   readonly name: string;
-  /** Почему пакет запрещён (не короче 30 видимых знаков): попадает в находку. */
+  /** Why the package is banned (at least 30 visible characters): it goes into the finding. */
   readonly reason: string;
 }

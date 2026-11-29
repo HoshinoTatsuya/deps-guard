@@ -17,18 +17,18 @@ import { PackageKey } from './package-key';
 import { PackageOrigin } from './package-origin';
 
 /**
- * pnpm-lock.yaml версий 6.x и 9.x, включая несколько документов (pnpm 11+
- * пишет первым документ окружения: сам pnpm и config-зависимости — они тоже
- * ставятся и проверяются). Прочие версии — отказ, а не попытка угадать.
+ * pnpm-lock.yaml of versions 6.x and 9.x, including several documents (pnpm 11+
+ * writes the environment document first: pnpm itself and config dependencies, which are also
+ * installed and checked). Other versions are refused, not guessed.
  *
- * lockfile v9 не хранит признак install-скрипта (`requiresBuild` был в v6):
- * у v9 он `undefined` и берётся из метаданных реестра.
+ * lockfile v9 does not store the install script flag (`requiresBuild` was in v6):
+ * in v9 it is `undefined` and is taken from the registry metadata.
  *
- * Кроме пакетов и прямых зависимостей, читается то, без чего сверка с
- * package.json ложно краснеет или ложно зеленеет: `overrides` (pnpm пишет в
- * importers спецификатор подмены), `settings.excludeLinksFromLockfile`
- * (ссылки `link:` в importers не пишутся), config-зависимости и прямые
- * зависимости, указывающие на пакет, которого в файле нет.
+ * Besides packages and direct dependencies, what is read is anything without which the comparison with
+ * package.json turns falsely red or falsely green: `overrides` (pnpm writes the
+ * override specifier into importers), `settings.excludeLinksFromLockfile`
+ * (`link:` links are not written into importers), config dependencies and direct
+ * dependencies pointing to a package the file does not have.
  */
 export class ParsePnpmLock {
   public static parse(text: string, path: string): Lockfile {
@@ -43,7 +43,7 @@ export class ParsePnpmLock {
     }
     const locks = documents.filter((document) => ParsePnpmLock.isObject(document.value));
     if (locks.length === 0 || locks.length !== documents.length) {
-      throw new InputUnreadableError(path, 'ожидались документы-отображения с lockfileVersion');
+      throw new InputUnreadableError(path, 'expected mapping documents with lockfileVersion');
     }
     const packages: LockedPackage[] = [];
     const known = new Set<string>();
@@ -59,7 +59,7 @@ export class ParsePnpmLock {
       if (version === undefined || !/^(?:6|9)\.\d+$/.test(version)) {
         throw new InputUnreadableError(
           path,
-          `lockfileVersion «${valueText(root.lockfileVersion)}» не поддерживается (поддержаны 6.x и 9.x)`,
+          `lockfileVersion "${valueText(root.lockfileVersion)}" is not supported (6.x and 9.x are supported)`,
           document.lineOf(root, 'lockfileVersion'),
         );
       }
@@ -114,7 +114,7 @@ export class ParsePnpmLock {
             version,
             key: `${importer} → ${name}`,
             ...(direct.line === undefined ? {} : { line: direct.line }),
-            // Адрес ссылки — от каталога проекта; в находке и проверке — от корня.
+            // The link URL is from the project directory; in the finding and the check, from the root.
             source: { kind: 'link', url: PackageOrigin.linkTarget(importer, version.slice('link:'.length)) },
           });
           continue;
@@ -144,9 +144,9 @@ export class ParsePnpmLock {
   }
 
   /**
-   * Пакеты документа окружения, до которых доходят только
-   * `packageManagerDependencies` (сам pnpm и его платформенные сборки), а не
-   * config-зависимости: ключи `имя@версия` по `snapshots`.
+   * Packages of the environment document reachable only from
+   * `packageManagerDependencies` (pnpm itself and its platform builds), not from
+   * config dependencies: keys `name@version` over `snapshots`.
    */
   private static packageManagerOnly(root: YamlObject): Set<string> {
     const importers = ParsePnpmLock.isObject(root.importers ?? null) ? (root.importers as YamlObject) : {};
@@ -162,7 +162,7 @@ export class ParsePnpmLock {
         if (typeof version !== 'string') {
           return;
         }
-        // Алиас пишется ключом цели (`имя@версия`), обычная запись — версией.
+        // An alias is written with the target key (`name@version`), an ordinary entry with the version.
         const key = ParsePnpmLock.bare(
           /^@?[^@]+@/.test(version) && !/^\d/.test(version) ? version : `${name}@${version}`,
         );
@@ -202,9 +202,9 @@ export class ParsePnpmLock {
   }
 
   /**
-   * Рёбра дерева: v9 — `snapshots.<ключ>` (там же разрешённые peer-зависимости,
-   * которые pnpm поставил сам), v6 — записи `packages`. Ребро — имя и версия
-   * зависимости, как их пишет pnpm (у алиаса — ключ цели).
+   * Tree edges: v9 uses `snapshots.<key>` (with the resolved peer dependencies
+   * pnpm installed itself), v6 uses `packages` entries. An edge is the name and version
+   * of a dependency as pnpm writes them (for an alias, the target key).
    */
   private static edgesOf(
     document: YamlDocument,
@@ -220,7 +220,7 @@ export class ParsePnpmLock {
     if (!ParsePnpmLock.isObject(section)) {
       throw new InputUnreadableError(
         path,
-        `${sectionName}: ожидалось отображение`,
+        `${sectionName}: expected a mapping`,
         document.lineOf(root, sectionName),
       );
     }
@@ -238,7 +238,7 @@ export class ParsePnpmLock {
           ) {
             throw new InputUnreadableError(
               path,
-              `${sectionName}.${from}.${field}: ожидалось отображение имён на версии`,
+              `${sectionName}.${from}.${field}: expected a mapping of names to versions`,
               document.lineOf(entry, field),
             );
           }
@@ -250,10 +250,10 @@ export class ParsePnpmLock {
   }
 
   /**
-   * Связывает рёбра с пакетами: зависимость `имя: версия` — пакет `имя@версия`,
-   * у алиаса (`db: old-orm@1.0.0`, v6 — `/old-orm@1.0.0`) — пакет цели.
-   * Ключ ищется точно, затем без суффикса peer-зависимостей. `link:` — проект
-   * workspace, а не пакет дерева: ребра нет.
+   * Links edges to packages: a dependency `name: version` is the package `name@version`,
+   * for an alias (`db: old-orm@1.0.0`, v6 `/old-orm@1.0.0`) the target package.
+   * The key is looked up exactly, then without the peer dependency suffix. `link:` is a workspace
+   * project, not a tree package: no edge.
    */
   private static graph(
     packages: readonly LockedPackage[],
@@ -305,7 +305,7 @@ export class ParsePnpmLock {
     };
   }
 
-  /** Ключ или версия без ведущего `/` (v6) и без суффикса peer-зависимостей `(…)`. */
+  /** A key or version without the leading `/` (v6) and without the peer dependency suffix `(…)`. */
   private static bare(text: string): string {
     const withoutSlash = text.startsWith('/') ? text.slice(1) : text;
     const peers = withoutSlash.indexOf('(');
@@ -327,22 +327,18 @@ export class ParsePnpmLock {
       return [];
     }
     if (!ParsePnpmLock.isObject(section)) {
-      throw new InputUnreadableError(
-        path,
-        'packages: ожидалось отображение',
-        document.lineOf(root, 'packages'),
-      );
+      throw new InputUnreadableError(path, 'packages: expected a mapping', document.lineOf(root, 'packages'));
     }
     return Object.entries(section).map(([key, entry]) => {
       const line = document.lineOf(section, key);
       if (!ParsePnpmLock.isObject(entry)) {
-        throw new InputUnreadableError(path, `запись «${key}»: ожидалось отображение`, line);
+        throw new InputUnreadableError(path, `entry "${key}": expected a mapping`, line);
       }
       const split = PackageKey.split(key);
       const name = typeof entry.name === 'string' ? entry.name : split?.name;
       const version = typeof entry.version === 'string' ? entry.version : split?.version;
       if (name === undefined || version === undefined) {
-        throw new InputUnreadableError(path, `запись «${key}»: имя и версия не разобраны`, line);
+        throw new InputUnreadableError(path, `entry "${key}": name and version not parsed`, line);
       }
       const resolution = ParsePnpmLock.isObject(entry.resolution ?? null)
         ? (entry.resolution as YamlObject)
@@ -392,7 +388,7 @@ export class ParsePnpmLock {
     root: YamlObject,
     path: string,
   ): Array<[string, Record<string, LockedDirect>]> {
-    // lockfile v6 одного проекта пишет зависимости в корень документа, без importers.
+    // lockfile v6 of a single project writes dependencies into the document root, without importers.
     const section = ParsePnpmLock.isObject(root.importers ?? null)
       ? (root.importers as YamlObject)
       : DEPENDENCY_FIELDS.some((field) => root[field] !== undefined)
@@ -400,7 +396,7 @@ export class ParsePnpmLock {
         : {};
     return Object.entries(section).map(([importer, body]) => {
       if (!ParsePnpmLock.isObject(body)) {
-        throw new InputUnreadableError(path, `importers.${importer}: ожидалось отображение`);
+        throw new InputUnreadableError(path, `importers.${importer}: expected a mapping`);
       }
       const directs: Record<string, LockedDirect> = Object.create(null);
       for (const field of DEPENDENCY_FIELDS) {
@@ -418,7 +414,7 @@ export class ParsePnpmLock {
     });
   }
 
-  /** `catalogs.<каталог>.<пакет>: {specifier, version}`; раздела нет — `undefined`, иная форма — отказ. */
+  /** `catalogs.<catalog>.<package>: {specifier, version}`; no section means `undefined`, another shape is refused. */
   private static catalogsOf(
     document: YamlDocument,
     root: YamlObject,
@@ -429,11 +425,7 @@ export class ParsePnpmLock {
       return undefined;
     }
     if (!ParsePnpmLock.isObject(section)) {
-      throw new InputUnreadableError(
-        path,
-        'catalogs: ожидалось отображение',
-        document.lineOf(root, 'catalogs'),
-      );
+      throw new InputUnreadableError(path, 'catalogs: expected a mapping', document.lineOf(root, 'catalogs'));
     }
     const result: Record<string, Record<string, LockedCatalogEntry>> = Object.create(null);
     for (const name of Object.keys(section)) {
@@ -464,7 +456,7 @@ export class ParsePnpmLock {
     );
   }
 
-  /** Записи `имя: {specifier, version}` раздела `field` проекта. */
+  /** Entries `name: {specifier, version}` of the project's `field` section. */
   private static specifiedOf(
     document: YamlDocument,
     body: YamlObject,
@@ -479,14 +471,14 @@ export class ParsePnpmLock {
     if (!ParsePnpmLock.isObject(deps)) {
       throw new InputUnreadableError(
         path,
-        `${where}.${field}: ожидалось отображение`,
+        `${where}.${field}: expected a mapping`,
         document.lineOf(body, field),
       );
     }
     return Object.entries(deps).map(([name, spec]) => {
       const line = document.lineOf(deps, name);
       if (!ParsePnpmLock.isObject(spec) || typeof spec.specifier !== 'string') {
-        throw new InputUnreadableError(path, `${where}.${field}.${name}: нет specifier`, line);
+        throw new InputUnreadableError(path, `${where}.${field}.${name}: no specifier`, line);
       }
       return [
         name,
@@ -501,8 +493,8 @@ export class ParsePnpmLock {
   }
 
   /**
-   * Флаг: `true`/`false` или нет ключа. Иное (`yes`, `on`) — отказ: pnpm 12
-   * читает такие значения флагом, js-yaml — строкой, гейт не угадывает.
+   * A flag: `true`/`false` or no key. Anything else (`yes`, `on`) is refused: pnpm 12
+   * reads such values as a flag, js-yaml as a string, and the gate does not guess.
    */
   private static flag(
     document: YamlDocument,
@@ -514,7 +506,7 @@ export class ParsePnpmLock {
     if (value === undefined || value === null || typeof value === 'boolean') {
       return value ?? undefined;
     }
-    throw new InputUnreadableError(path, `${key}: ожидалось true или false`, document.lineOf(owner, key));
+    throw new InputUnreadableError(path, `${key}: expected true or false`, document.lineOf(owner, key));
   }
 
   private static optionalString(
@@ -527,12 +519,12 @@ export class ParsePnpmLock {
       return undefined;
     }
     if (typeof value !== 'string') {
-      throw new InputUnreadableError(path, `${where}: ожидалась строка`, line);
+      throw new InputUnreadableError(path, `${where}: expected a string`, line);
     }
     return { version: value };
   }
 
-  /** Отображение строк верхнего уровня (`overrides`); иное — отказ. */
+  /** A mapping of top-level strings (`overrides`); anything else is refused. */
   private static stringsOf(
     document: YamlDocument,
     root: YamlObject,
@@ -547,7 +539,11 @@ export class ParsePnpmLock {
       !ParsePnpmLock.isObject(section) ||
       Object.values(section).some((value) => typeof value !== 'string')
     ) {
-      throw new InputUnreadableError(path, `${key}: ожидалось отображение строк`, document.lineOf(root, key));
+      throw new InputUnreadableError(
+        path,
+        `${key}: expected a mapping of strings`,
+        document.lineOf(root, key),
+      );
     }
     return section as Record<string, string>;
   }

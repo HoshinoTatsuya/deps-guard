@@ -5,9 +5,9 @@ import { PnpmWorkspace } from './pnpm-workspace';
 import { YarnrcYml } from './yarnrc-yml';
 
 /**
- * Каталоги версий (`catalog:`) менеджера проекта: pnpm — pnpm-workspace.yaml,
- * yarn 4.10+ — `.yarnrc.yml` (те же ключи `catalog` и `catalogs`); у npm и
- * yarn 1 каталогов нет.
+ * Version catalogs (`catalog:`) of the project's manager: pnpm uses pnpm-workspace.yaml,
+ * yarn 4.10+ uses `.yarnrc.yml` (the same `catalog` and `catalogs` keys); npm and
+ * yarn 1 have no catalogs.
  */
 export class CatalogSettings {
   public static of(

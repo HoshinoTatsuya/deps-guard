@@ -2,11 +2,11 @@ import type { YamlRawLine } from './yaml-raw-line.type';
 import type { YamlSourceLine } from './yaml-source-line.type';
 
 /**
- * Позиция разбора документа и номера строк ключей его отображений. Строки
- * хранятся как есть: блочному скаляру нужны пустые строки, комментарии и
- * хвостовые пробелы, которые структурный разбор пропускает. `replaced` —
- * значимая строка, которой подменена строка `index` (компактная запись
- * `- ключ: …` и `: ключ: …` разбирается как отображение с отступом содержимого).
+ * The parse position in a document and the line numbers of its mapping keys. Lines
+ * are kept as is: a block scalar needs empty lines, comments and
+ * trailing spaces that the structural parse skips. `replaced` is the
+ * significant line that replaced line `index` (the compact form
+ * `- key: …` and `: key: …` is parsed as a mapping with the content indent).
  */
 export interface YamlCursor {
   readonly lines: readonly YamlRawLine[];

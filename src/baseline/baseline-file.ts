@@ -7,11 +7,11 @@ import type { Manifest } from '../types/manifest.type';
 import type { YamlObject } from '../types/yaml-object.type';
 
 /**
- * Файл базовой линии: `{ "dependencies": ["имя", …] }` — предметы прямых
- * зависимостей всех package.json проекта ({@link DependencyIdentity}: имя
- * пакета реестра, у `npm:`-алиаса — имя цели, у пакета не из реестра —
- * `имя@источник`) и config-зависимостей pnpm на момент фиксации. Пишет `deps-guard baseline`;
- * новые относительно него зависимости требуют записи-причины.
+ * The baseline file: `{ "dependencies": ["name", …] }`, the identities of the direct
+ * dependencies of all package.json files of the project ({@link DependencyIdentity}: the
+ * registry package name, for an `npm:` alias the target name, for a package not from a registry
+ * `name@source`) and pnpm config dependencies at the moment of recording. Written by `deps-guard baseline`;
+ * dependencies new relative to it require a reason entry.
  */
 export class BaselineFile {
   public static read(root: string, file: string): Set<string> {
@@ -19,16 +19,16 @@ export class BaselineFile {
     try {
       parsed = JSON.parse(readFileSync(resolve(root, file), 'utf8').replace(/^\uFEFF/, ''));
     } catch (error) {
-      throw new Error(`базовая линия ${file} не прочитана: ${(error as Error).message}`);
+      throw new Error(`baseline ${file} could not be read: ${(error as Error).message}`);
     }
     const list = (parsed as { dependencies?: unknown } | null)?.dependencies;
     if (!Array.isArray(list) || list.some((name) => typeof name !== 'string')) {
-      throw new Error(`базовая линия ${file}: ожидалось { "dependencies": [имена] }`);
+      throw new Error(`baseline ${file}: expected { "dependencies": [names] }`);
     }
     return new Set(list as string[]);
   }
 
-  /** Текст файла базовой линии для текущих package.json (отсортирован, без повторов). */
+  /** The baseline file text for the current package.json files (sorted, without repeats). */
   public static render(
     manifests: readonly Manifest[],
     configDependencies: readonly string[] = [],
@@ -54,7 +54,7 @@ export class BaselineFile {
     configDependencies: readonly string[] = [],
     pnpmSettings: YamlObject = Object.create(null),
   ): void {
-    // Абсолютный путь — как есть: join склеил бы его с корнем.
+    // An absolute path as is: join would glue it to the root.
     writeFileSync(resolve(root, file), BaselineFile.render(manifests, configDependencies, pnpmSettings));
   }
 }

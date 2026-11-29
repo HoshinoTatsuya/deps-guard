@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 
-/** git во временном каталоге спеки: свой автор, без системных настроек и подписи. */
+/** git in a temporary spec directory: its own author, without system settings and signing. */
 export class GitRepo {
   public static run(dir: string, args: readonly string[]): string {
     return execFileSync('git', ['-C', dir, ...args], {
@@ -19,7 +19,7 @@ export class GitRepo {
     }).trim();
   }
 
-  /** Закоммитить всё рабочее дерево; вернуть sha коммита. */
+  /** Commit the whole working tree; return the commit sha. */
   public static commitAll(dir: string, message: string): string {
     GitRepo.run(dir, ['add', '-A']);
     GitRepo.run(dir, ['commit', '-q', '--no-gpg-sign', '-m', message]);

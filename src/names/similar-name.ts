@@ -1,10 +1,10 @@
 import { EditDistance } from './edit-distance';
 
 /**
- * Похоже ли имя на популярное, и чем: смешение `-`/`_`/`.` и регистра,
- * перестановка частей имени, подмена scope (`@types-x/node`, `@typess/node`),
- * малое расстояние правки. Порог расстояния растёт с длиной: у коротких имён
- * (`ms`, `qs`) соседей на расстоянии 1 десятки, и они законны.
+ * Whether a name looks like a popular one, and how: mixing `-`/`_`/`.` and case,
+ * reordering name parts, a scope substitution (`@types-x/node`, `@typess/node`),
+ * a small edit distance. The distance threshold grows with length: short names
+ * (`ms`, `qs`) have dozens of neighbours at distance 1, and they are legitimate.
  */
 export class SimilarName {
   private readonly exact: ReadonlySet<string>;
@@ -29,26 +29,26 @@ export class SimilarName {
     }
   }
 
-  /** Причины сходства; пусто — имя популярно само или ни на что не похоже. */
+  /** Similarity reasons; empty means the name is popular itself or looks like nothing. */
   public reasons(name: string): string[] {
     if (this.exact.has(name)) {
       return [];
     }
-    // Scope в реестре npm принадлежит владельцу: в популярный scope публикует только он,
-    // поэтому соседи внутри него (`@aws-sdk/client-sso` рядом с `client-s3`) — не подмена.
+    // A scope in the npm registry belongs to its owner: only the owner publishes into a popular scope,
+    // so neighbours inside it (`@aws-sdk/client-sso` next to `client-s3`) are not a substitution.
     const own = SimilarName.splitScope(name);
     if (own && this.scopes.has(own.scope)) {
       return [];
     }
     const reasons: string[] = [];
     for (const target of this.bySeparators.get(SimilarName.squash(name)) ?? []) {
-      reasons.push(`смешение разделителей или регистра с «${target}»`);
+      reasons.push(`mixed separators or case with "${target}"`);
     }
     const tokens = SimilarName.tokenKey(name);
     if (tokens !== undefined) {
       for (const target of this.byTokens.get(tokens) ?? []) {
         if (SimilarName.squash(target) !== SimilarName.squash(name)) {
-          reasons.push(`перестановка частей имени «${target}»`);
+          reasons.push(`reordered name parts of "${target}"`);
         }
       }
     }
@@ -58,7 +58,9 @@ export class SimilarName {
         if (SimilarName.scopeLike(scoped.scope, scope)) {
           const sameBare = (this.scopesOfBare.get(scoped.bare) ?? []).includes(scope);
           reasons.push(
-            sameBare ? `подмена scope: «@${scope}/${scoped.bare}»` : `scope похож на популярный «@${scope}»`,
+            sameBare
+              ? `scope substitution: "@${scope}/${scoped.bare}"`
+              : `scope looks like the popular "@${scope}"`,
           );
         }
       }
@@ -68,14 +70,14 @@ export class SimilarName {
       for (const target of limit > 0 ? this.popular : []) {
         const distance = EditDistance.between(name, target, limit);
         if (distance > 0 && distance <= limit && SimilarName.limit(target) > 0) {
-          reasons.push(`расстояние правки ${distance} до «${target}»`);
+          reasons.push(`edit distance ${distance} to "${target}"`);
         }
       }
     }
     return reasons;
   }
 
-  /** Порог расстояния по длине имени без scope: < 5 — 0, 5–9 — 1, от 10 — 2. */
+  /** The distance threshold by the name length without the scope: < 5 gives 0, 5–9 gives 1, from 10 gives 2. */
   private static limit(name: string): number {
     const bare = SimilarName.splitScope(name)?.bare ?? name;
     return bare.length < 5 ? 0 : bare.length < 10 ? 1 : 2;
@@ -99,9 +101,9 @@ export class SimilarName {
   }
 
   /**
-   * Ключ перестановки: scope как есть и отсортированные части имени без scope.
-   * Scope в части не входит: `pg-types` — законный пакет, а не перестановка
-   * `@types/pg` (замер на lock-файлах: единственное ложное срабатывание).
+   * The reordering key: the scope as is and the sorted parts of the name without the scope.
+   * The scope is not part of the parts: `pg-types` is a legitimate package, not a reordering of
+   * `@types/pg` (measured on lockfiles: the only false positive).
    */
   private static tokenKey(name: string): string | undefined {
     const scoped = SimilarName.splitScope(name);

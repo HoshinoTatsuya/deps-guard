@@ -7,16 +7,16 @@ import { TempDir } from '../testing/temp-dir';
 import { YamlSubset } from './yaml-subset';
 
 /**
- * Разборщик гейта против ОБОИХ разборщиков менеджеров: js-yaml (pnpm до 11) —
- * вживую, pnpm 12 (свой разборщик, читает скаляр по типу поля) — по записи
- * `scripts/record-pnpm12-yaml.cjs` (`pnpm config list` на каждом входе, без
- * сети и с изолированным HOME). Всё, что гейт принял, обязано читаться так же,
- * как у каждого менеджера, который вход принял; вход, который менеджеры
- * читают по-разному, гейт обязан отвергнуть.
+ * The gate's parser against BOTH manager parsers: js-yaml (pnpm before 11)
+ * live, pnpm 12 (its own parser, reads a scalar by the field type) by the recording of
+ * `scripts/record-pnpm12-yaml.cjs` (`pnpm config list` on every input, without
+ * the network and with an isolated HOME). Everything the gate accepted must read the same
+ * as for every manager that accepted the input; an input the managers
+ * read differently must be rejected by the gate.
  */
 interface OracleCase {
   readonly text: string;
-  /** Настройки, которые pnpm 12 прочёл из файла; `null` — pnpm 12 отказал. */
+  /** Settings pnpm 12 read from the file; `null` means pnpm 12 refused. */
   readonly pnpm12: Record<string, unknown> | null;
 }
 
@@ -54,8 +54,8 @@ const gate = (text: string) => attempt(() => normalize(YamlSubset.parse(text).va
 const jsYaml = (text: string) =>
   attempt(() => normalize(loadAll(text).filter((value) => value !== null && value !== undefined)[0] ?? null));
 
-describe('YamlSubset против js-yaml и pnpm 12', () => {
-  it('запись сделана pnpm 12, выборка не выродилась: есть принятые, отвергнутые и отказы pnpm 12', () => {
+describe('YamlSubset against js-yaml and pnpm 12', () => {
+  it('the recording was made by pnpm 12, the sample did not degenerate: there are accepted, rejected and pnpm 12 refusals', () => {
     expect(oracle.pnpm).toMatch(/^12\./);
     const accepted = oracle.cases.filter((entry) => gate(entry.text) !== undefined);
     expect(accepted.length).toBeGreaterThanOrEqual(20);
@@ -64,7 +64,7 @@ describe('YamlSubset против js-yaml и pnpm 12', () => {
   });
 
   it.each(oracle.cases.map((entry) => [JSON.stringify(entry.text), entry] as const))(
-    '%s: принятое гейтом читается как у каждого принявшего менеджера',
+    '%s: what the gate accepted reads as for every manager that accepted it',
     (_name, entry) => {
       const mine = gate(entry.text);
       if (mine === undefined) {
@@ -83,7 +83,7 @@ describe('YamlSubset против js-yaml и pnpm 12', () => {
     },
   );
 
-  it('вход, который js-yaml и pnpm 12 оба читают, но по-разному, гейт отвергает', () => {
+  it('an input both js-yaml and pnpm 12 read, but differently, is rejected by the gate', () => {
     const conflicting = oracle.cases.filter((entry) => {
       const js = jsYaml(entry.text);
       if (js === undefined || entry.pnpm12 === null) {

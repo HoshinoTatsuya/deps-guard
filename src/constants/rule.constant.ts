@@ -1,24 +1,24 @@
 import { deepFreeze } from '../deep-freeze';
 
 /**
- * Правила гейта. `input` — не правило поставок, а итог чтения входов: lock-файл,
- * package.json и настройка, которые не удалось прочесть, — отказ гейта, а не
- * пропуск проверки.
+ * Gate rules. `input` is not a supply rule but the result of reading the inputs: a lockfile,
+ * package.json and the configuration that could not be read are a gate refusal, not a
+ * skipped check.
  */
 export const RULE = {
-  'new-dependency': { title: 'Новая прямая зависимость — только с записью-причиной' },
+  'new-dependency': { title: 'A new direct dependency only with a reason entry' },
   'install-script': {
-    title: 'Install-скрипты — только у разрешённых пакетов, и настройка менеджера запрещает остальные',
+    title: 'Install scripts only for allowed packages, and the manager configuration forbids the rest',
   },
-  source: { title: 'Пакеты — только из разрешённых реестров, с integrity' },
-  typosquatting: { title: 'Имена не похожи на популярные пакеты' },
-  freshness: { title: 'Версии опубликованы не позже порога свежести' },
-  'floating-range': { title: 'Прямые зависимости — без плавающих диапазонов' },
-  'lock-mismatch': { title: 'package.json и lock-файл согласованы' },
+  source: { title: 'Packages only from allowed registries, with integrity' },
+  typosquatting: { title: 'Names do not look like popular packages' },
+  freshness: { title: 'Versions were published no later than the freshness threshold' },
+  'floating-range': { title: 'Direct dependencies without floating ranges' },
+  'lock-mismatch': { title: 'package.json and the lockfile agree' },
   'banned-package': {
-    title: 'В дереве нет запрещённых пакетов (прямых, транзитивных, peer, optional, под алиасом)',
+    title: 'No banned packages in the tree (direct, transitive, peer, optional, under an alias)',
   },
-  input: { title: 'Входы гейта прочитаны: настройка, lock-файл, package.json' },
+  input: { title: 'Gate inputs were read: configuration, lockfile, package.json' },
 } as const;
 
 deepFreeze(RULE);

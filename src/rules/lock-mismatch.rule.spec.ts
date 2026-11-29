@@ -13,7 +13,7 @@ describe('LockMismatchRule', () => {
     devDependencies: { moved: '1.0.0' },
   });
 
-  it('pnpm/npm: совпадающие — без находок; нет в lock, другой спецификатор, другое поле, лишняя в lock — нарушения', () => {
+  it('pnpm/npm: matching ones give no findings; missing in lock, another specifier, another field, extra in lock are violations', () => {
     const lock = RuleContextOf.lock([], {
       importers: {
         '.': {
@@ -28,15 +28,15 @@ describe('LockMismatchRule', () => {
     expect(
       outcome.findings.map((finding) => [finding.subject, finding.path, finding.reason.slice(0, 20)]),
     ).toEqual([
-      ['changed', 'package.json', 'спецификатор расходи'],
-      ['missing', 'package.json', 'dependencies: «1.0.0'],
-      ['moved', 'package.json', 'поле расходится: pac'],
-      ['extra', 'pnpm-lock.yaml', 'в pnpm-lock.yaml (пр'],
+      ['changed', 'package.json', 'specifier differs: p'],
+      ['missing', 'package.json', 'dependencies: "1.0.0'],
+      ['moved', 'package.json', 'field differs: packa'],
+      ['extra', 'pnpm-lock.yaml', 'present in pnpm-lock'],
     ]);
     expect(outcome.checked).toBe(5);
   });
 
-  it('согласованный проект — без находок', () => {
+  it('a consistent project gives no findings', () => {
     const lock = RuleContextOf.lock([], {
       importers: { '.': { a: { field: 'devDependencies', specifier: '1.0.0' } } },
     });
@@ -46,7 +46,7 @@ describe('LockMismatchRule', () => {
     expect(outcome).toEqual({ findings: [], checked: 1 });
   });
 
-  it('проект workspace без записи в lock — его зависимости нарушения', () => {
+  it('a workspace project without an entry in lock: its dependencies are violations', () => {
     const outcome = LockMismatchRule.run(
       RuleContextOf.make({
         manifests: [
@@ -62,7 +62,7 @@ describe('LockMismatchRule', () => {
     ]);
   });
 
-  it('проект workspace без зависимостей и без записи в lock — тоже нарушение (lock-файл его не знает)', () => {
+  it('a workspace project without dependencies and without an entry in lock is a violation too (the lockfile does not know it)', () => {
     const outcome = LockMismatchRule.run(
       RuleContextOf.make({
         manifests: [RuleContextOf.manifest({}), RuleContextOf.manifest({}, 'packages/empty')],
@@ -72,7 +72,7 @@ describe('LockMismatchRule', () => {
     expect(outcome.findings.map((finding) => finding.subject)).toEqual(['packages/empty']);
   });
 
-  it('спецификатор из overrides lock-файла — согласовано; чужой спецификатор при overrides — нет', () => {
+  it('a specifier from the lockfile overrides is consistent; a foreign specifier with overrides is not', () => {
     const run = (overrides: Record<string, string>): string[] =>
       LockMismatchRule.run(
         RuleContextOf.make({
@@ -93,7 +93,7 @@ describe('LockMismatchRule', () => {
     expect(run({ loc: 'file:./other', 'x>b': '1.0.1', 'bb@^1': '1.0.1' })).toEqual(['loc', 'b']);
   });
 
-  it('excludeLinksFromLockfile: link: без записи в lock — согласовано; без флага — нарушение', () => {
+  it('excludeLinksFromLockfile: link: without an entry in lock is consistent; without the flag a violation', () => {
     const run = (linksOmitted: boolean): string[] =>
       LockMismatchRule.run(
         RuleContextOf.make({
@@ -105,7 +105,7 @@ describe('LockMismatchRule', () => {
     expect(run(false)).toEqual(['l', 'r']);
   });
 
-  it('протоколы link:/file: — без учёта регистра: LINK: при excludeLinksFromLockfile и FILE: в overrides согласованы', () => {
+  it('the link:/file: protocols are case-insensitive: LINK: with excludeLinksFromLockfile and FILE: in overrides are consistent', () => {
     const run = (dependencies: Record<string, string>, extra: Record<string, unknown>): string[] =>
       LockMismatchRule.run(
         RuleContextOf.make({
@@ -128,7 +128,7 @@ describe('LockMismatchRule', () => {
     expect(overridden('link:other')).toEqual(['loc']);
   });
 
-  it('зависимость в двух полях: lock-файл записал одно из них — согласовано; третье поле — нет', () => {
+  it('a dependency in two fields: the lockfile wrote one of them, consistent; a third field is not', () => {
     const manifest2 = RuleContextOf.manifest({
       dependencies: { a: '1.0.0' },
       devDependencies: { a: '1.0.0' },
@@ -147,13 +147,13 @@ describe('LockMismatchRule', () => {
             },
           }),
         }),
-      ).findings.map((finding) => `${finding.subject}: ${finding.reason.slice(0, 15)}`);
+      ).findings.map((finding) => `${finding.subject}: ${finding.reason.slice(0, 13)}`);
     expect(run('dependencies')).toEqual([]);
     expect(run('devDependencies')).toEqual([]);
-    expect(run('optionalDependencies')).toEqual(['a: поле расходится']);
+    expect(run('optionalDependencies')).toEqual(['a: field differs']);
   });
 
-  it('висячая ссылка lock-файла — нарушение со строкой', () => {
+  it('a dangling reference of the lockfile is a violation with the line', () => {
     const outcome = LockMismatchRule.run(
       RuleContextOf.make({
         manifests: [RuleContextOf.manifest({ dependencies: { a: '1.0.0' } })],
@@ -169,20 +169,20 @@ describe('LockMismatchRule', () => {
     expect(outcome.checked).toBe(2);
   });
 
-  it('имя зависимости — свойство Object.prototype: «нет в lock», а не ложное совпадение', () => {
+  it('a dependency name that is an Object.prototype property: "not in lock", not a false match', () => {
     const outcome = LockMismatchRule.run(
       RuleContextOf.make({
         manifests: [RuleContextOf.manifest({ dependencies: { constructor: '1.0.0', toString: '1.0.0' } })],
         lock: RuleContextOf.lock([], { importers: { '.': {} } }),
       }),
     );
-    expect(outcome.findings.map((finding) => finding.reason.slice(0, 30))).toEqual([
-      'dependencies: «1.0.0» нет в pn',
-      'dependencies: «1.0.0» нет в pn',
+    expect(outcome.findings.map((finding) => finding.reason.slice(0, 31))).toEqual([
+      'dependencies: "1.0.0" is not in',
+      'dependencies: "1.0.0" is not in',
     ]);
   });
 
-  it('yarn: сверка по селектору имя@спецификатор', () => {
+  it('yarn: comparison by the name@specifier selector', () => {
     const lock = RuleContextOf.lock([], {
       kind: 'yarn',
       path: 'yarn.lock',
@@ -195,7 +195,7 @@ describe('LockMismatchRule', () => {
     expect(outcome.findings.map((finding) => finding.subject)).toEqual(['changed', 'missing']);
   });
 
-  it('yarn: зависимость на пакет workspace без записи в yarn.lock — согласовано', () => {
+  it('yarn: a dependency on a workspace package without an entry in yarn.lock is consistent', () => {
     const lock = RuleContextOf.lock([], { kind: 'yarn', path: 'yarn.lock', selectors: new Set() });
     const { importers: _ignored, ...withoutImporters } = lock;
     const outcome = LockMismatchRule.run(
@@ -210,7 +210,7 @@ describe('LockMismatchRule', () => {
     expect(outcome.findings.map((finding) => finding.subject)).toEqual(['other']);
   });
 
-  it('config-зависимости pnpm-workspace.yaml и lock-файла: те же имена и версии', () => {
+  it('config dependencies of pnpm-workspace.yaml and of the lockfile: the same names and versions', () => {
     const run = (workspace: string, locked: Record<string, { specifier: string }>): string[] =>
       LockMismatchRule.run(
         RuleContextOf.make({
@@ -227,9 +227,9 @@ describe('LockMismatchRule', () => {
         extra: { specifier: '1.0.0' },
       }),
     ).toEqual([
-      'bumped|pnpm-workspace.yaml|config-зависимость',
+      'bumped|pnpm-workspace.yaml|config dependency ',
       'absent|pnpm-workspace.yaml|configDependencies',
-      'extra|pnpm-lock.yaml|config-зависимость',
+      'extra|pnpm-lock.yaml|config dependency ',
     ]);
     expect(run("configDependencies:\n  same: '1.0.0+sha512-a'\n", { same: { specifier: '1.0.0' } })).toEqual(
       [],
@@ -264,7 +264,7 @@ describe('LockMismatchRule', () => {
         }),
       ).findings.map((finding) => `${finding.subject}|${finding.reason.slice(0, 18)}`);
 
-    it('диапазон в форме дескриптора (npm:) и поле не важны; другой диапазон — нарушение', () => {
+    it('the range in descriptor form (npm:) and the field do not matter; another range is a violation', () => {
       expect(
         berry(
           { a: '^1.0.0' },
@@ -272,11 +272,11 @@ describe('LockMismatchRule', () => {
           { a: 'npm:^1.0.0', b: '1.0.0', c: 'workspace:*' },
         ),
       ).toEqual([]);
-      expect(berry({ a: '^1.0.0' }, {}, { a: 'npm:^2.0.0' })).toEqual(['a|спецификатор расхо']);
-      expect(berry({ a: 'file:./x' }, {}, { a: 'npm:file:./x' })).toEqual(['a|спецификатор расхо']);
+      expect(berry({ a: '^1.0.0' }, {}, { a: 'npm:^2.0.0' })).toEqual(['a|specifier differs:']);
+      expect(berry({ a: 'file:./x' }, {}, { a: 'npm:file:./x' })).toEqual(['a|specifier differs:']);
     });
 
-    it('висячая прямая зависимость, которую подменяют resolutions корня дескриптором из lock-файла, — согласована', () => {
+    it('a dangling direct dependency that the root resolutions replace with a descriptor from the lockfile is consistent', () => {
       const dangling = [{ importer: '.', name: 'w', version: '^3.8.2' }];
       const patch = 'patch:w@npm%3A3.8.2#./.yarn/patches/w.patch';
       const selectors = new Set([`w@${patch}`]);
@@ -293,7 +293,7 @@ describe('LockMismatchRule', () => {
         berry({ w: '^3.8.2' }, {}, { w: '^3.8.2' }, { dangling, selectors }, { resolutions: { w: patch } }),
       ).toEqual([]);
       expect(berry({ w: '^3.8.2' }, {}, { w: '^3.8.2' }, { dangling, selectors }, {})).toEqual([
-        'w|проект .: прямая з',
+        'w|project .: a direc',
       ]);
       expect(
         berry(
@@ -303,7 +303,7 @@ describe('LockMismatchRule', () => {
           { dangling, selectors },
           { resolutions: { w: 'patch:w@npm%3A9.9.9#x' } },
         ),
-      ).toEqual(['w|проект .: прямая з']);
+      ).toEqual(['w|project .: a direc']);
       expect(
         berry(
           { w: '^3.8.2' },
@@ -312,18 +312,18 @@ describe('LockMismatchRule', () => {
           { dangling, selectors, kind: 'npm' },
           { resolutions: { w: patch } },
         ),
-      ).toEqual(['w|проект .: прямая з']);
+      ).toEqual(['w|project .: a direc']);
     });
   });
 
   /**
-   * pnpm 9.5+: диапазон каталога записан в lock-файле (`catalogs.<имя>.<пакет>.specifier`),
-   * а проект ссылается на него `catalog:`. Каталог изменён в pnpm-workspace.yaml без
-   * переустановки — `pnpm install --frozen-lockfile` отказывает
-   * (ERR_PNPM_LOCKFILE_CONFIG_MISMATCH), а сверка `catalog:` с `catalog:` была зелёной.
-   * Lock-файл — вывод pnpm 12.21.0.
+   * pnpm 9.5+: the catalog range is written in the lockfile (`catalogs.<name>.<package>.specifier`),
+   * and the project refers to it with `catalog:`. The catalog changed in pnpm-workspace.yaml without
+   * a reinstall: `pnpm install --frozen-lockfile` refuses
+   * (ERR_PNPM_LOCKFILE_CONFIG_MISMATCH), while comparing `catalog:` with `catalog:` was green.
+   * The lockfile is the output of pnpm 12.21.0.
    */
-  describe('каталоги pnpm против catalogs lock-файла', () => {
+  describe('pnpm catalogs against the lockfile catalogs', () => {
     const dir = join(TempDir.FIXTURES, 'pnpm-catalog');
     const lock = ParsePnpmLock.parse(readFileSync(join(dir, 'pnpm-lock.yaml'), 'utf8'), 'pnpm-lock.yaml');
     const project = RuleContextOf.manifest(
@@ -341,27 +341,27 @@ describe('LockMismatchRule', () => {
         }),
       ).findings.map((finding) => `${finding.subject}|${finding.reason}`);
 
-    it('lock-файл записал диапазоны каталогов', () => {
+    it('the lockfile recorded the catalog ranges', () => {
       expect(lock.catalogs).toEqual({
         default: { 'is-number': { specifier: '7.0.0', line: expect.any(Number) } },
         tools: { ms: { specifier: '2.1.3', line: expect.any(Number) } },
       });
     });
 
-    it('каталоги совпадают — без находок', () => {
+    it('the catalogs match: no findings', () => {
       expect(run(readFileSync(join(dir, 'pnpm-workspace.yaml'), 'utf8'))).toEqual([]);
     });
 
-    it('диапазон каталога изменён без переустановки — нарушение у каждого (catalog и catalogs.<имя>)', () => {
+    it('a catalog range changed without a reinstall: a violation for each (catalog and catalogs.<name>)', () => {
       expect(
         run('packages:\n  - .\ncatalog:\n  is-number: 7.0.1\ncatalogs:\n  tools:\n    ms: ^2.1.3\n'),
       ).toEqual([
-        'is-number|каталог pnpm-workspace.yaml catalog: «7.0.1», в pnpm-lock.yaml catalogs.default «7.0.0»: lock-файл устарел',
-        'ms|каталог pnpm-workspace.yaml catalogs.tools: «^2.1.3», в pnpm-lock.yaml catalogs.tools «2.1.3»: lock-файл устарел',
+        'is-number|catalog pnpm-workspace.yaml catalog: "7.0.1", in pnpm-lock.yaml catalogs.default "7.0.0": the lockfile is stale',
+        'ms|catalog pnpm-workspace.yaml catalogs.tools: "^2.1.3", in pnpm-lock.yaml catalogs.tools "2.1.3": the lockfile is stale',
       ]);
     });
 
-    it('записи каталога в lock-файле нет — нарушение', () => {
+    it('no catalog entry in the lockfile is a violation', () => {
       const bare = { ...lock, catalogs: {} };
       expect(
         LockMismatchRule.run(

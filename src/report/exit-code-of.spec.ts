@@ -34,13 +34,13 @@ describe('ExitCodeOf', () => {
     [['matured', 'unverified'], ['unverified'], EXIT_CODE.unverified],
     [['matured', 'violation'], ['failed'], EXIT_CODE.findings],
   ] as Array<[Array<Finding['verdict']>, RuleStatus[], number]>)(
-    'находки %j, правила %j → %d',
+    'findings %j, rules %j → %d',
     (verdicts, statuses, code) => {
       expect(ExitCodeOf.report(report(verdicts, statuses))).toBe(code);
     },
   );
 
-  it('коды различны: чисто, нарушения, не проверено', () => {
+  it('the codes differ: clean, violations, not verified', () => {
     expect(new Set(Object.values(EXIT_CODE)).size).toBe(3);
     expect(EXIT_CODE).toEqual({ clean: 0, findings: 1, unverified: 2 });
   });

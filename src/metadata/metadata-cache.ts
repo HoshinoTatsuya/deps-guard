@@ -4,10 +4,10 @@ import { resolve } from 'node:path';
 import type { PackageMetadata } from '../types/package-metadata.type';
 
 /**
- * Кэш метаданных реестра в репозитории: `{ "<имя>": { "time": { "<версия>":
- * "<ISO>" }, "versions": { "<версия>": { "hasInstallScript": true } } } }` —
- * подмножество документа реестра npm. Его пишет `deps-guard metadata`, а
- * гейт читает без сети: проверка в CI воспроизводима и не зависит от реестра.
+ * The registry metadata cache in the repository: `{ "<name>": { "time": { "<version>":
+ * "<ISO>" }, "versions": { "<version>": { "hasInstallScript": true } } } }`,
+ * a subset of the npm registry document. Written by `deps-guard metadata`, and
+ * the gate reads it without the network: the check in CI is reproducible and does not depend on the registry.
  */
 export class MetadataCache {
   public static read(root: string, file: string): Map<string, PackageMetadata> {
@@ -15,10 +15,10 @@ export class MetadataCache {
     try {
       parsed = JSON.parse(readFileSync(resolve(root, file), 'utf8').replace(/^\uFEFF/, ''));
     } catch (error) {
-      throw new Error(`кэш метаданных ${file} не прочитан: ${(error as Error).message}`);
+      throw new Error(`metadata cache ${file} could not be read: ${(error as Error).message}`);
     }
     if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-      throw new Error(`кэш метаданных ${file}: ожидался объект «имя → метаданные»`);
+      throw new Error(`metadata cache ${file}: expected an object "name → metadata"`);
     }
     return MetadataCache.fromObject(parsed as Record<string, unknown>, file);
   }
@@ -33,7 +33,7 @@ export class MetadataCache {
         (body.time === undefined || MetadataCache.isRecord(body.time)) &&
         (body.versions === undefined || MetadataCache.isRecord(body.versions));
       if (!valid) {
-        throw new Error(`кэш метаданных ${label}: запись «${name}» — ожидались объекты time и versions`);
+        throw new Error(`metadata cache ${label}: entry "${name}" — expected time and versions objects`);
       }
       result.set(name, body as PackageMetadata);
     }

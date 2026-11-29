@@ -7,14 +7,14 @@ import type { PackageMetadata } from '../types/package-metadata.type';
 import { TempDir } from './temp-dir';
 
 /**
- * Проект из фикстуры `fixtures/pnpm-project/head` (настоящий lock pnpm 12) с
- * настройкой, на которой гейт обязан быть зелёным: проверка, что он умеет
- * быть зелёным, — половина доказательства, что красный цвет что-то значит.
+ * A project from the `fixtures/pnpm-project/head` fixture (a real pnpm 12 lock) with
+ * a configuration on which the gate must be green: checking that it can
+ * be green is half of the proof that red means something.
  */
 export class GreenProject {
   public static readonly NOW = new Date('2026-11-15T00:00:00Z');
 
-  public static readonly REASON = 'проверено вручную: пакет нужен проекту и его источник известен';
+  public static readonly REASON = 'checked by hand: the project needs the package and its source is known';
 
   public static config(): DepsGuardConfig {
     return {
@@ -36,11 +36,13 @@ export class GreenProject {
       },
       freshness: { metadataFile: 'deps-guard.metadata.json' },
       floatingRanges: { allow: { semver: GreenProject.REASON } },
-      bannedPackages: [{ name: 'request', reason: 'снят с поддержки автором: вместо него встроенный fetch' }],
+      bannedPackages: [
+        { name: 'request', reason: 'deprecated by its author: the built-in fetch replaces it' },
+      ],
     };
   }
 
-  /** Метаданные всех реестровых пакетов lock-файла: опубликованы год назад, без скриптов. */
+  /** Metadata of all registry packages of the lockfile: published a year ago, without scripts. */
   public static metadata(dir: string, publishedDaysAgo = 365): Record<string, PackageMetadata> {
     const lock = ParsePnpmLock.parse(readFileSync(join(dir, 'pnpm-lock.yaml'), 'utf8'), 'pnpm-lock.yaml');
     const stamp = new Date(GreenProject.NOW.getTime() - publishedDaysAgo * 24 * 60 * 60 * 1000).toISOString();
@@ -56,7 +58,7 @@ export class GreenProject {
     return result;
   }
 
-  /** Каталог с фикстурой, настройкой, базовой линией (debug, ms) и метаданными. */
+  /** A directory with the fixture, the configuration, the baseline (debug, ms) and the metadata. */
   public static create(): string {
     const dir = TempDir.create();
     TempDir.copyFixture('pnpm-project/head', dir);

@@ -1,9 +1,9 @@
 import { deepFreeze } from '../deep-freeze';
 
 /**
- * Поля package.json, зависимости из которых ставятся в дерево проекта.
- * `peerDependencies` сюда не входит: объявление совместимости ставит
- * потребитель, а не проект.
+ * package.json fields whose dependencies are installed into the project tree.
+ * `peerDependencies` is not included: a compatibility declaration is installed by the
+ * consumer, not by the project.
  */
 export const DEPENDENCY_FIELDS = ['dependencies', 'devDependencies', 'optionalDependencies'] as const;
 

@@ -5,6 +5,20 @@ All notable changes to this package are documented here. The format follows
 [Semantic Versioning](https://semver.org/) with the pre-1.0 rule that a breaking change or a change of
 verdicts bumps the minor.
 
+## [0.8.0] — 2026-11-29
+
+### Changed
+
+- **Breaking for anyone matching text:** all messages, log lines, error texts, report texts (text, SARIF,
+  JUnit), rule titles, CLI usage and output, comments and test names are now English (previously Russian).
+  Rule ids, verdicts, exit codes and the JSON / SARIF / JUnit structure are unchanged; match on them, not on
+  the text.
+- The text report uses English labels: `clean`, `VIOLATIONS`, `NOT VERIFIED`, `NOT READ`, `disabled`,
+  `reference time:`, `WARNING:`, `Findings:` and the `Total: … → code N` line.
+- The default `depsGuardGate` describe title is `deps-guard: dependency supply chain`, and a disabled rule is
+  skipped as `<rule> [disabled: <reason>]`. CI filters or snapshots on the old test names must be updated.
+- Quoted values in findings use straight double quotes instead of guillemets.
+
 ## [0.7.2] — 2026-11-21
 
 First public release as `@hoshinotatsuya/deps-guard`, MIT; documentation in English and Russian; no

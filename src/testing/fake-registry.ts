@@ -2,9 +2,9 @@ import { createServer, type IncomingHttpHeaders, type Server } from 'node:http';
 import type { Socket } from 'node:net';
 
 /**
- * Поддельный реестр на 127.0.0.1: отдаёт заданные документы по пути,
- * `hang` — никогда не отвечает (проверка потолка запроса). Закрытие рвёт
- * висящие соединения, иначе `close` ждал бы их вечно.
+ * A fake registry on 127.0.0.1: serves the given documents by path,
+ * `hang` never answers (the request ceiling check). Closing cuts
+ * hanging connections, otherwise `close` would wait for them forever.
  */
 export class FakeRegistry {
   public readonly requests: Array<{ url: string; headers: IncomingHttpHeaders }> = [];
@@ -43,7 +43,7 @@ export class FakeRegistry {
   public get url(): string {
     const address = this.server.address();
     if (address === null || typeof address === 'string') {
-      throw new Error('сервер не слушает');
+      throw new Error('the server is not listening');
     }
     return `http://127.0.0.1:${address.port}/`;
   }

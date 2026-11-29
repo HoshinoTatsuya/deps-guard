@@ -2,7 +2,7 @@ import { InputUnreadableError } from '../input-unreadable.error';
 import { TempDir } from '../testing/temp-dir';
 import { YarnrcYml } from './yarnrc-yml';
 
-/** `.yarnrc.yml`: булево — как приводит yarn 2+ (true/1, false/0), иное — отказ; `${…}` — из окружения. */
+/** `.yarnrc.yml`: a boolean as yarn 2+ converts it (true/1, false/0), anything else is refused; `${…}` comes from the environment. */
 describe('YarnrcYml', () => {
   let dir: string;
 
@@ -38,7 +38,7 @@ describe('YarnrcYml', () => {
     'enableScripts:\n',
     'enableScripts: [false]\n',
     'enableScripts: null\n',
-  ])('%j — отказ со строкой (yarn такое не приводит к булеву)', (text) => {
+  ])('%j is refused with the line (yarn does not convert this to a boolean)', (text) => {
     let error: unknown;
     try {
       flag(text);
@@ -49,7 +49,7 @@ describe('YarnrcYml', () => {
     expect((error as InputUnreadableError).line).toBe(1);
   });
 
-  it('нет файла — undefined; не отображение и YAML вне подмножества — отказ', () => {
+  it('no file gives undefined; not a mapping and YAML outside the subset are refused', () => {
     expect(YarnrcYml.read(dir)).toBeUndefined();
     expect(YarnrcYml.flag(undefined, 'enableScripts')).toBeUndefined();
     TempDir.write(dir, { '.yarnrc.yml': '- a\n' });

@@ -11,21 +11,21 @@ const FINDINGS: Finding[] = [
     path: 'pnpm-lock.yaml',
     line: 12,
     subject: 'x@1.0.0',
-    reason: 'архив <не> из "реестра" & co',
+    reason: 'archive <not> from "the registry" & co',
   },
   {
     rule: 'freshness',
     verdict: 'unverified',
     path: 'deps-guard.json',
-    subject: '3 версий',
-    reason: 'нет даты',
+    subject: '3 versions',
+    reason: 'no date',
   },
   {
     rule: 'install-script',
     verdict: 'stale',
     path: 'deps-guard.json',
     subject: 'installScripts.allow["a"]',
-    reason: 'устарело',
+    reason: 'stale',
   },
 ];
 
@@ -34,27 +34,27 @@ const report = (findings: Finding[], broken = false): CheckReport => ({
   root: '/r',
   lockfile: 'pnpm-lock.yaml',
   rules: [
-    { rule: 'source', title: 'источники', status: findings.length ? 'failed' : 'passed', checked: 5 },
+    { rule: 'source', title: 'sources', status: findings.length ? 'failed' : 'passed', checked: 5 },
     {
       rule: 'freshness',
-      title: 'свежесть',
+      title: 'freshness',
       status: broken ? 'broken' : findings.length ? 'unverified' : 'passed',
       checked: 5,
     },
-    { rule: 'install-script', title: 'скрипты', status: findings.length ? 'failed' : 'passed', checked: 5 },
+    { rule: 'install-script', title: 'scripts', status: findings.length ? 'failed' : 'passed', checked: 5 },
     {
       rule: 'floating-range',
-      title: 'диапазоны',
+      title: 'ranges',
       status: 'disabled',
       checked: 0,
-      disabledReason: 'библиотека, диапазоны нужны',
+      disabledReason: 'a library, ranges are needed',
     },
   ],
   findings,
 });
 
 describe('ExitCodeOf', () => {
-  it('нарушение или устарело — 1; только не проверено — 2; не прочитано без находок — 2; чисто — 0', () => {
+  it('a violation or stale gives 1; only not verified gives 2; not read without findings gives 2; clean gives 0', () => {
     expect(ExitCodeOf.report(report(FINDINGS))).toBe(EXIT_CODE.findings);
     expect(ExitCodeOf.report(report([FINDINGS[2] as Finding]))).toBe(EXIT_CODE.findings);
     expect(ExitCodeOf.report(report([FINDINGS[1] as Finding]))).toBe(EXIT_CODE.unverified);
@@ -64,7 +64,7 @@ describe('ExitCodeOf', () => {
 });
 
 describe('RenderReport', () => {
-  it('SARIF 2.1.0: уровень и вид по вердикту, строка, правила каталога, отпечаток', () => {
+  it('SARIF 2.1.0: level and kind by verdict, the line, the catalog rules, a fingerprint', () => {
     const sarif = JSON.parse(RenderReport.render('sarif', report(FINDINGS))) as {
       version: string;
       runs: Array<{
@@ -106,24 +106,26 @@ describe('RenderReport', () => {
     expect(run?.results[0]?.partialFingerprints['deps-guard/v1']).toMatch(/^[0-9a-f]{64}$/);
   });
 
-  it('JUnit: failure — нарушения, error — не проверено, skipped — отключено с причиной; XML экранирован', () => {
+  it('JUnit: failure for violations, error for not verified, skipped for disabled with a reason; XML is escaped', () => {
     const xml = RenderReport.render('junit', report(FINDINGS));
     expect(xml).toContain('<testsuites name="deps-guard" tests="4" failures="2" errors="1" skipped="1">');
     expect(xml).toContain(
-      '<failure type="violation" message="находок: 1">pnpm-lock.yaml:12 [source/violation] x@1.0.0 — архив &lt;не&gt; из &quot;реестра&quot; &amp; co</failure>',
+      '<failure type="violation" message="findings: 1">pnpm-lock.yaml:12 [source/violation] x@1.0.0 — archive &lt;not&gt; from &quot;the registry&quot; &amp; co</failure>',
     );
     expect(xml).toContain('<error type="unverified"');
-    expect(xml).toContain('<skipped message="отключено: библиотека, диапазоны нужны"/>');
+    expect(xml).toContain('<skipped message="disabled: a library, ranges are needed"/>');
     expect(xml.match(/<testcase /g)?.length).toBe(4);
   });
 
-  it('текст: строка на правило, находки, итог с кодом', () => {
+  it('text: a line per rule, findings, the total with the code', () => {
     const text = RenderReport.render('text', report(FINDINGS));
-    expect(text).toContain('НАРУШЕНИЯ     source — источники (рассмотрено 5)');
-    expect(text).toContain('отключено     floating-range — диапазоны: библиотека, диапазоны нужны');
-    expect(text).toContain('  pnpm-lock.yaml:12 [source/violation] x@1.0.0 — архив <не> из "реестра" & co');
+    expect(text).toContain('VIOLATIONS    source — sources (checked 5)');
+    expect(text).toContain('disabled      floating-range — ranges: a library, ranges are needed');
     expect(text).toContain(
-      'Итог: нарушений 1, устарело 1, не проверено 1, не прочитано 0, созрело допусков 0 (удалите их, код не меняют) → код 1',
+      '  pnpm-lock.yaml:12 [source/violation] x@1.0.0 — archive <not> from "the registry" & co',
+    );
+    expect(text).toContain(
+      'Total: violations 1, stale 1, not verified 1, not read 0, matured allowances 0 (remove them, they do not change the code) → code 1',
     );
     expect(JSON.parse(RenderReport.render('json', report(FINDINGS))).findings).toHaveLength(3);
   });

@@ -1,13 +1,13 @@
 import { YamlSubsetError } from './yaml-subset.error';
 
 /**
- * Глубина незакрытых `{`/`[` многострочной flow-коллекции, считаемая по мере
- * чтения строк: каждая строка просматривается один раз. Пересчёт по всему
- * накопленному тексту на каждой строке делал разбор квадратичным — коллекция
- * на 16 тыс. строк читалась секунды, а её может прислать любой PR.
+ * The depth of unclosed `{`/`[` of a multi-line flow collection, counted as
+ * lines are read: each line is scanned once. Recounting over the whole
+ * accumulated text on every line made parsing quadratic: a collection
+ * of 16 thousand lines took seconds to read, and any PR can send one.
  *
- * Строка в кавычках, не закрытая до конца строки файла, — отказ: перевод
- * строки внутри кавычек разборщики сворачивают по-разному.
+ * A quoted string not closed by the end of a file line is refused: a newline
+ * inside quotes is folded differently by different parsers.
  */
 export class FlowDepth {
   private depth = 0;
@@ -16,7 +16,7 @@ export class FlowDepth {
 
   private closed = false;
 
-  /** Добавить кусок текста; результат — глубина после него (0 — коллекция закрыта). */
+  /** Add a piece of text; the result is the depth after it (0 means the collection is closed). */
   public feed(piece: string, no: number): number {
     for (let index = 0; index < piece.length && !this.closed; index += 1) {
       const char = piece[index] as string;
@@ -34,7 +34,7 @@ export class FlowDepth {
       }
     }
     if (this.quote !== undefined) {
-      throw new YamlSubsetError(no, 'строка в кавычках перенесена на другую строку');
+      throw new YamlSubsetError(no, 'a quoted string continues on another line');
     }
     return this.closed ? 0 : this.depth;
   }

@@ -5,9 +5,9 @@ import type { Manifest } from '../types/manifest.type';
 import { DirectDependencies } from './direct-dependencies';
 
 /**
- * Ссылки `link:` из package.json, которых нет в lock-файле: так pnpm пишет при
- * `excludeLinksFromLockfile: true`. Без них ссылку за пределы репозитория не
- * судило бы правило источников.
+ * `link:` links from package.json that are not in the lockfile: that is how pnpm writes with
+ * `excludeLinksFromLockfile: true`. Without them a link outside the repository would not be
+ * judged by the source rule.
  */
 export class ManifestLinks {
   public static missing(manifests: readonly Manifest[], lock: Lockfile): LockedPackage[] {

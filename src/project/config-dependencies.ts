@@ -3,9 +3,9 @@ import type { YamlDocument } from '../types/yaml-document.type';
 import { PnpmWorkspace } from './pnpm-workspace';
 
 /**
- * Config-зависимости pnpm (`configDependencies` в pnpm-workspace.yaml): pnpm
- * ставит их и исполняет их код (pnpmfile, плагины) ДО установки, поэтому они
- * судятся как прямые зависимости. Значение — `версия+integrity`.
+ * pnpm config dependencies (`configDependencies` in pnpm-workspace.yaml): pnpm
+ * installs them and runs their code (pnpmfile, plugins) BEFORE installation, so they
+ * are judged as direct dependencies. The value is `version+integrity`.
  */
 export class ConfigDependencies {
   public static of(
@@ -24,7 +24,7 @@ export class ConfigDependencies {
     ) {
       throw new InputUnreadableError(
         label,
-        'configDependencies: ожидалось отображение «имя: версия+integrity»',
+        'configDependencies: expected a mapping "name: version+integrity"',
         document?.lineOf(settings, 'configDependencies'),
       );
     }

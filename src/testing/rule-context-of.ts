@@ -6,9 +6,9 @@ import type { Manifest } from '../types/manifest.type';
 import type { PackageSource } from '../types/package-source.type';
 import type { RuleContext } from '../types/rule-context.type';
 
-/** Контекст правила для спек: без диска, с явными подменами. */
+/** A rule context for specs: no disk, with explicit replacements. */
 export class RuleContextOf {
-  /** «Сейчас» спек — фиксировано: свежесть не зависит от дня прогона. */
+  /** "Now" of the specs is fixed: freshness does not depend on the day of the run. */
   public static readonly NOW = new Date('2026-11-15T00:00:00Z');
 
   public static make(overrides: Partial<RuleContext> = {}): RuleContext {
@@ -22,10 +22,10 @@ export class RuleContextOf {
       now: RuleContextOf.NOW,
       popular: () => PopularPackages.load(PopularPackages.BUILTIN),
       gitShow: () => {
-        throw new Error('git в этой спеке не используется');
+        throw new Error('git is not used in this spec');
       },
       gitList: () => {
-        throw new Error('git в этой спеке не используется');
+        throw new Error('git is not used in this spec');
       },
       ...overrides,
     };
@@ -55,7 +55,7 @@ export class RuleContextOf {
         'sha512-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==',
       ...extra,
     };
-    // `integrity: undefined` в спеке значит «поля нет», как у записи lock-файла без него.
+    // `integrity: undefined` in a spec means "no field", like a lockfile entry without it.
     return Object.fromEntries(
       Object.entries(merged).filter(([, value]) => value !== undefined),
     ) as unknown as LockedPackage;

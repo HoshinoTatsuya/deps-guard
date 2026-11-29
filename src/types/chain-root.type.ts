@@ -1,11 +1,11 @@
-/** Начало цепочки зависимостей: прямая зависимость проекта и пакет дерева, к которому она разрешилась. */
+/** The start of a dependency chain: a direct dependency of a project and the tree package it resolved to. */
 export interface ChainRoot {
-  /** Проект (`.` — корень). */
+  /** The project (`.` is the root). */
   readonly importer: string;
-  /** Поле package.json (`dependencies`, …) или `configDependencies` pnpm. */
+  /** The package.json field (`dependencies`, …) or pnpm `configDependencies`. */
   readonly field: string;
-  /** Ключ зависимости в проекте (у алиаса — имя алиаса). */
+  /** The dependency key in the project (for an alias, the alias name). */
   readonly name: string;
-  /** Ключ пакета дерева (`LockedPackage.key`). */
+  /** The tree package key (`LockedPackage.key`). */
   readonly key: string;
 }

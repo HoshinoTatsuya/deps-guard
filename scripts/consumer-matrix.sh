@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# Матрица потребителей: собранный пакет (npm pack) ставится в одноразовые
-# проекты с разными настройками модулей (CommonJS node10 без карты exports,
-# node16, nodenext, ESM с nodenext и с bundler), везде strict +
-# exactOptionalPropertyTypes и БЕЗ skipLibCheck: декларации пакета проверяются
-# компилятором потребителя. Подпути берутся из карты `exports` package.json, а
-# не списком здесь: новый вход без проверки не останется. В каждом проекте —
-# tsc, загрузка каждого входа в рантайме (require для CJS, import для ESM),
-# у CJS-проектов — ts-jest, и запуск установленного CLI (`bin`) на маленьком
-# проекте с ожидаемым кодом выхода.
+# Consumer matrix: the built package (npm pack) is installed into throwaway
+# projects with different module settings (CommonJS node10 without an exports map,
+# node16, nodenext, ESM with nodenext and with bundler), everywhere strict +
+# exactOptionalPropertyTypes and WITHOUT skipLibCheck: the package declarations are checked
+# by the consumer's compiler. Subpaths are taken from the `exports` map of package.json, not
+# from a list here: a new entry will not stay unchecked. In each project:
+# tsc, loading each entry at runtime (require for CJS, import for ESM),
+# ts-jest for CJS projects, and running the installed CLI (`bin`) on a small
+# project with the expected exit code.
 #
-# Установка — только из локального хранилища pnpm (--offline), без сети.
-# Запуск: scripts/consumer-matrix.sh (или pnpm run test:consumers) под общей
-# блокировкой прогонов. Каталоги — из mkdtemp, удаляются в конце.
+# Installation only from the local pnpm store (--offline), without the network.
+# Run: scripts/consumer-matrix.sh (or pnpm run test:consumers) under the shared
+# run lock. Directories come from mkdtemp and are removed at the end.
 set -euo pipefail
 export COREPACK_ENABLE_NETWORK=0
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -27,8 +27,8 @@ trap cleanup EXIT
 TARBALL="$(ls "${WORK}"/hoshinotatsuya-deps-guard-*.tgz)"
 VERSION="$(node -p 'require(process.argv[1]).version' "${ROOT}/package.json")"
 
-# Входы пакета из карты exports: '.' → '@hoshinotatsuya/deps-guard', './jest' → '@hoshinotatsuya/deps-guard/jest'.
-# bash 3.2 (macOS) без mapfile — чтение построчно.
+# Package entries from the exports map: '.' → '@hoshinotatsuya/deps-guard', './jest' → '@hoshinotatsuya/deps-guard/jest'.
+# bash 3.2 (macOS) has no mapfile: read line by line.
 ENTRIES=()
 while IFS= read -r entry; do
   ENTRIES+=("${entry}")
@@ -39,11 +39,11 @@ done < <(node -e '
     console.log(key === "." ? p.name : p.name + key.slice(1));
   }' "${ROOT}/package.json")
 if [[ "${#ENTRIES[@]}" -lt 2 ]]; then
-  echo "карта exports дала ${#ENTRIES[@]} входов — ожидалось не меньше 2"; exit 1
+  echo "the exports map gave ${#ENTRIES[@]} entries, expected at least 2"; exit 1
 fi
 
-# Импорт каждого входа + использование типов с необязательными полями (exactOptionalPropertyTypes)
-# + утверждение, что ни один экспорт не стал any (нерезолвящийся тип молча превращается в any).
+# Import of each entry + use of types with optional fields (exactOptionalPropertyTypes)
+# + an assertion that no export became any (an unresolved type silently turns into any).
 CONSUMER_TS="$(
   for index in "${!ENTRIES[@]}"; do echo "import * as entry${index} from '${ENTRIES[index]}';"; done
   cat <<'TS'
@@ -86,22 +86,22 @@ TS
 
 SPEC_TS="import { entries } from './consumer';
 
-it('каждый вход пакета грузится и что-то экспортирует', () => {
+it('every package entry loads and exports something', () => {
   expect(entries.map((entry) => Object.keys(entry).length > 0)).toEqual(entries.map(() => true));
 });
 "
 
-# Вход `/jest` объявляет тесты через @jest/globals, а тот грузится только в среде jest: вне неё
-# у этого входа проверяется разрешение пути и наличие файла, загрузка — в ts-jest (CJS-проекты).
+# The `/jest` entry declares tests through @jest/globals, which loads only inside jest: outside it
+# this entry gets a path resolution and file existence check; loading happens in ts-jest (CJS projects).
 RUNTIME_CJS="const fs = require('fs'); const names = JSON.parse(process.argv[1]);
 for (const name of names) {
-  if (name.endsWith('/jest')) { const file = require.resolve(name); if (!fs.existsSync(file)) { console.error('нет файла: ' + file); process.exit(1); } continue; }
-  const m = require(name); if (Object.keys(m).length === 0) { console.error('пусто: ' + name); process.exit(1); }
+  if (name.endsWith('/jest')) { const file = require.resolve(name); if (!fs.existsSync(file)) { console.error('no file: ' + file); process.exit(1); } continue; }
+  const m = require(name); if (Object.keys(m).length === 0) { console.error('empty: ' + name); process.exit(1); }
 }"
 RUNTIME_ESM="import { existsSync } from 'node:fs'; import { fileURLToPath } from 'node:url'; const names = JSON.parse(process.argv[1]);
 for (const name of names) {
-  if (name.endsWith('/jest')) { const file = fileURLToPath(import.meta.resolve(name)); if (!existsSync(file)) { console.error('нет файла: ' + file); process.exit(1); } continue; }
-  const m = await import(name); if (Object.keys(m).filter((k) => k !== 'default').length === 0) { console.error('пусто: ' + name); process.exit(1); }
+  if (name.endsWith('/jest')) { const file = fileURLToPath(import.meta.resolve(name)); if (!existsSync(file)) { console.error('no file: ' + file); process.exit(1); } continue; }
+  const m = await import(name); if (Object.keys(m).filter((k) => k !== 'default').length === 0) { console.error('empty: ' + name); process.exit(1); }
 }"
 NAMES_JSON="$(printf '%s\n' "${ENTRIES[@]}" | node -e 'console.log(JSON.stringify(require("fs").readFileSync(0, "utf8").trim().split("\n")))')"
 
@@ -164,12 +164,12 @@ module.exports = {
 };
 JS
   (cd "${dir}" && pnpm install --prefer-offline --silent >"${dir}/install.log" 2>&1) || {
-    echo "${label}: установка не прошла"; tail -5 "${dir}/install.log"; failures=$((failures + 1)); return
+    echo "${label}: install failed"; tail -5 "${dir}/install.log"; failures=$((failures + 1)); return
   }
   if (cd "${dir}" && node_modules/.bin/tsc -p tsconfig.json >"${dir}/tsc.log" 2>&1); then
-    echo "${label}: tsc — зелёный"
+    echo "${label}: tsc green"
   else
-    echo "${label}: tsc — КРАСНЫЙ"; head -8 "${dir}/tsc.log"; failures=$((failures + 1))
+    echo "${label}: tsc RED"; head -8 "${dir}/tsc.log"; failures=$((failures + 1))
   fi
   local ok
   if [[ "${type}" == "module" ]]; then
@@ -178,22 +178,22 @@ JS
     (cd "${dir}" && node --input-type=commonjs -e "${RUNTIME_CJS}" "${NAMES_JSON}" >"${dir}/runtime.log" 2>&1) && ok=1 || ok=0
   fi
   if [[ "${ok}" == 1 ]]; then
-    echo "${label}: рантайм ${#ENTRIES[@]} входов — зелёный"
+    echo "${label}: runtime of ${#ENTRIES[@]} entries green"
   else
-    echo "${label}: рантайм входов — КРАСНЫЙ"; head -5 "${dir}/runtime.log"; failures=$((failures + 1))
+    echo "${label}: entry runtime RED"; head -5 "${dir}/runtime.log"; failures=$((failures + 1))
   fi
   if [[ "${jest}" == "jest" ]]; then
     if (cd "${dir}" && node_modules/.bin/jest --maxWorkers=2 >"${dir}/jest.log" 2>&1); then
-      echo "${label}: ts-jest — зелёный ($(grep -E '^Tests:' "${dir}/jest.log"))"
+      echo "${label}: ts-jest green ($(grep -E '^Tests:' "${dir}/jest.log"))"
     else
-      echo "${label}: ts-jest — КРАСНЫЙ"; grep -E 'TS[0-9]+|Tests:' "${dir}/jest.log" | head -5; failures=$((failures + 1))
+      echo "${label}: ts-jest RED"; grep -E 'TS[0-9]+|Tests:' "${dir}/jest.log" | head -5; failures=$((failures + 1))
     fi
   fi
   run_cli "${label}" "${dir}"
 }
 
-# Установленный CLI (`bin`) на маленьком npm-проекте: чистый — код 0 и своя версия в отчёте;
-# с новой зависимостью без допуска — код 1.
+# The installed CLI (`bin`) on a small npm project: a clean one gives code 0 and its own version in the report;
+# with a new dependency without an allowance, code 1.
 run_cli() {
   local label="$1" dir="$2" project="${2}/cli-project"
   mkdir -p "${project}"
@@ -204,7 +204,7 @@ run_cli() {
   cat >"${project}/deps-guard.json" <<'JSON'
 {
   "newDependencies": { "baseline": { "file": "base.json" } },
-  "installScripts": { "othersBlockedBy": "установка в CI идёт с --ignore-scripts, проверено в конфигурации" },
+  "installScripts": { "othersBlockedBy": "CI installs with --ignore-scripts, checked in the configuration" },
   "sources": { "registries": ["https://registry.npmjs.org/"], "defaultRegistry": "https://registry.npmjs.org/" }
 }
 JSON
@@ -212,25 +212,25 @@ JSON
   set +e
   out="$(cd "${project}" && "${dir}/node_modules/.bin/deps-guard" check --now 2026-01-01 2>&1)"; code=$?
   set -e
-  if [[ "${code}" == 0 && "${out}" == *"deps-guard ${VERSION}"* && "${out}" == *"→ код 0"* ]]; then
-    echo "${label}: CLI на чистом проекте — код 0"
+  if [[ "${code}" == 0 && "${out}" == *"deps-guard ${VERSION}"* && "${out}" == *"→ code 0"* ]]; then
+    echo "${label}: CLI on a clean project gives code 0"
   else
-    echo "${label}: CLI на чистом проекте — КРАСНЫЙ (код ${code})"; echo "${out}" | tail -5; failures=$((failures + 1))
+    echo "${label}: CLI on a clean project RED (code ${code})"; echo "${out}" | tail -5; failures=$((failures + 1))
   fi
   printf '{ "name": "cli-project", "private": true, "dependencies": { "x": "1.0.0" } }\n' >"${project}/package.json"
   set +e
   out="$(cd "${project}" && "${dir}/node_modules/.bin/deps-guard" check --now 2026-01-01 2>&1)"; code=$?
   set -e
   if [[ "${code}" == 1 && "${out}" == *"[new-dependency/violation] x"* ]]; then
-    echo "${label}: CLI с новой зависимостью — код 1"
+    echo "${label}: CLI with a new dependency gives code 1"
   else
-    echo "${label}: CLI с новой зависимостью — КРАСНЫЙ (код ${code})"; echo "${out}" | tail -5; failures=$((failures + 1))
+    echo "${label}: CLI with a new dependency RED (code ${code})"; echo "${out}" | tail -5; failures=$((failures + 1))
   fi
 }
 
-# Установленный CLI на настоящих lock-файлах последних менеджеров (fixtures/latest и
+# The installed CLI on real lockfiles of the latest managers (fixtures/latest and
 # fixtures/yarn-berry-project/formats: npm 12.2.2, yarn 1.22.22, pnpm 12.21.0, yarn 4.13.0/4.14.1/4.18.1):
-# каждое правило прочитало вход (нет «НЕ ПРОЧИТАНО», код не 2), отчёт назвал свой lock-файл.
+# every rule read the input (no "NOT READ", the code is not 2), the report named its lockfile.
 run_latest() {
   local label="$1" dir="$2" fixture lockname project out code
   for fixture in latest/npm-12.2.2:package-lock.json latest/yarn-1.22.22:yarn.lock latest/pnpm-12.21.0:pnpm-lock.yaml \
@@ -252,10 +252,10 @@ JSON
     set +e
     out="$(cd "${project}" && "${dir}/node_modules/.bin/deps-guard" check --now 2026-11-17 2>&1)"; code=$?
     set -e
-    if [[ "${code}" != 2 && "${out}" != *"НЕ ПРОЧИТАНО"* && "${out}" == *"deps-guard ${VERSION} — ${lockname}"* ]]; then
-      echo "${label}: CLI на ${fixture} — прочитан всеми правилами (код ${code})"
+    if [[ "${code}" != 2 && "${out}" != *"NOT READ"* && "${out}" == *"deps-guard ${VERSION} — ${lockname}"* ]]; then
+      echo "${label}: CLI on ${fixture} read by all rules (code ${code})"
     else
-      echo "${label}: CLI на ${fixture} — КРАСНЫЙ (код ${code})"; echo "${out}" | grep -E 'НЕ ПРОЧИТАНО|broken' | head -5
+      echo "${label}: CLI on ${fixture} RED (code ${code})"; echo "${out}" | grep -E 'NOT READ|broken' | head -5
       failures=$((failures + 1))
     fi
   done
@@ -269,7 +269,7 @@ run_case bundler-esm esnext bundler module tsc-only
 run_case nodenext-esm nodenext nodenext module tsc-only
 
 if [[ "${failures}" -gt 0 ]]; then
-  echo "матрица потребителей: красных ${failures}"
+  echo "consumer matrix: ${failures} red"
   exit 1
 fi
-echo "матрица потребителей: все зелёные"
+echo "consumer matrix: all green"

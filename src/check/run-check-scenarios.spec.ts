@@ -7,14 +7,14 @@ import type { PackageMetadata } from '../types/package-metadata.type';
 import { RunCheck } from './run-check';
 
 /**
- * Сквозные сценарии проверки: синтетический проект на диске → вердикты
- * правил. Каждый сценарий — дефект, при котором гейт отвечал не то
- * (чисто там, где менеджер ставит и исполняет непроверенное, или красно на
- * согласованном проекте).
+ * End-to-end check scenarios: a synthetic project on disk → rule
+ * verdicts. Each scenario is a defect where the gate answered wrong
+ * (clean where the manager installs and runs something unchecked, or red on a
+ * consistent project).
  */
 const NOW = new Date('2026-11-16T00:00:00Z');
 const I = `sha512-${'A'.repeat(86)}==`;
-const REASON = 'проверено вручную: источник и назначение пакета известны';
+const REASON = 'checked by hand: the source and purpose of the package are known';
 const NPMJS = 'https://registry.npmjs.org/';
 const OLD: PackageMetadata = {
   time: { '1.0.0': '2020-01-01T00:00:00.000Z' },
@@ -38,7 +38,7 @@ const sources = (
   ...extra,
 });
 
-/** Lock-файл pnpm v9 одного проекта. */
+/** A pnpm v9 lockfile of a single project. */
 const pnpmLock = (importer: string, packages: string, head = ''): string =>
   [
     "lockfileVersion: '9.0'",
@@ -70,7 +70,7 @@ const deps = (field: string, entries: Record<string, [string, string]>): string 
 
 const registryPackage = (id: string): string => `  ${id}:\n    resolution: {integrity: ${I}}\n`;
 
-describe('RunCheck: сценарии', () => {
+describe('RunCheck: scenarios', () => {
   const dirs: string[] = [];
 
   afterEach(() => {
@@ -100,7 +100,7 @@ describe('RunCheck: сценарии', () => {
       .map((finding) => `${finding.verdict}|${finding.subject}|${finding.path}`);
 
   describe('yarn 1', () => {
-    it('ignore-scripts=true в .npmrc yarn не читает: скрипты не запрещены, а не «чисто»', () => {
+    it('yarn does not read ignore-scripts=true in .npmrc: scripts are not forbidden, not "clean"', () => {
       const dir = project({
         'package.json': json({ name: 'root', private: true, dependencies: { dep: 'file:./dep' } }),
         'dep/package.json': POSTINSTALL,
@@ -122,7 +122,7 @@ describe('RunCheck: сценарии', () => {
       expect(ExitCodeOf.report(report)).toBe(1);
     });
 
-    it('ignore-scripts true в .yarnrc — скрипты запрещены', () => {
+    it('ignore-scripts true in .yarnrc forbids scripts', () => {
       const dir = project({
         'package.json': json({ name: 'root', private: true, dependencies: { dep: 'file:./dep' } }),
         'dep/package.json': POSTINSTALL,
@@ -138,7 +138,7 @@ describe('RunCheck: сценарии', () => {
       expect(status(report, 'install-script')).toBe('passed');
     });
 
-    it('workspaces: зависимости пакетов workspace судятся (новая, плавающая)', () => {
+    it('workspaces: the dependencies of workspace packages are judged (new, floating)', () => {
       const dir = project({
         'package.json': json({ name: 'root', private: true, workspaces: ['packages/*'] }),
         'packages/a/package.json': json({
@@ -163,7 +163,7 @@ describe('RunCheck: сценарии', () => {
       expect(ExitCodeOf.report(report)).toBe(1);
     });
 
-    it('зависимость на пакет workspace yarn не пишет в yarn.lock — это согласовано', () => {
+    it('yarn does not write a dependency on a workspace package into yarn.lock: that is consistent', () => {
       const dir = project({
         'package.json': json({
           name: 'root',
@@ -178,7 +178,7 @@ describe('RunCheck: сценарии', () => {
       expect(findings(report, 'lock-mismatch')).toEqual([]);
     });
 
-    it('npm:-алиас: судится настоящее имя пакета, а не ключ', () => {
+    it('npm: alias: the real package name is judged, not the key', () => {
       const dir = project({
         'package.json': json({ name: 'root', private: true, dependencies: { lodash: 'npm:lodahs@1.0.0' } }),
         'yarn.lock': `${YARN_HEADER}"lodash@npm:lodahs@1.0.0":\n  version "1.0.0"\n  resolved "${NPMJS}lodahs/-/lodahs-1.0.0.tgz#abc"\n  integrity ${I}\n`,
@@ -192,7 +192,7 @@ describe('RunCheck: сценарии', () => {
       expect(status(report, 'freshness')).toBe('passed');
     });
 
-    it('file: без resolved — локальный каталог, а не реестр без integrity', () => {
+    it('file: without resolved is a local directory, not a registry without integrity', () => {
       const dir = project({
         'package.json': json({ name: 'root', private: true, dependencies: { loc: 'file:./local' } }),
         'local/package.json': json({ name: 'loc', version: '1.0.0' }),
@@ -210,13 +210,13 @@ describe('RunCheck: сценарии', () => {
         sources: sources(),
       });
       expect(denied.findings.filter((finding) => finding.rule === 'source').map((f) => f.reason)).toEqual([
-        expect.stringContaining('источник directory'),
+        expect.stringContaining('source directory'),
       ]);
     });
   });
 
   describe('pnpm', () => {
-    it('npm:-алиас под старым ключом — новая зависимость (настоящее имя)', () => {
+    it('an npm: alias under an old key is a new dependency (the real name)', () => {
       const dir = project({
         'package.json': json({
           name: 'root',
@@ -240,7 +240,7 @@ describe('RunCheck: сценарии', () => {
       expect(findings(report, 'new-dependency')).toEqual(['violation|bb-lib|package.json']);
     });
 
-    it('config-зависимость pnpm — прямая зависимость: новая — нарушение', () => {
+    it('a pnpm config dependency is a direct dependency: a new one is a violation', () => {
       const dir = project({
         'package.json': json({ name: 'root', private: true, packageManager: 'pnpm@12.4.1' }),
         'pnpm-workspace.yaml': `allowBuilds: {}\nconfigDependencies:\n  bb-lib: '1.0.0+${I}'\n`,
@@ -280,7 +280,7 @@ describe('RunCheck: сценарии', () => {
       expect(findings(report, 'lock-mismatch')).toEqual([]);
     });
 
-    it('lock-файл с многострочным deprecated и ключом длиннее 1024 знаков — прочитан', () => {
+    it('a lockfile with a multi-line deprecated and a key longer than 1024 characters is read', () => {
       const peers = Array.from({ length: 40 }, (_, index) => `(@scope/peer-number-${index}@1.0.0)`).join('');
       const dir = project({
         'package.json': json({
@@ -324,14 +324,14 @@ describe('RunCheck: сценарии', () => {
 
     it.each([
       [
-        'ключ слияния «<<» уводит архив на чужой адрес',
+        'the merge key "<<" sends the archive to a foreign URL',
         `  aa-lib@1.0.0:\n    resolution:\n      integrity: ${I}\n      <<: {tarball: 'https://evil.example/aa-lib-1.0.0.tgz'}\n`,
       ],
       [
-        'одиночный CR прячет пакет в строке комментария',
+        'a lone CR hides a package in a comment line',
         `${registryPackage('aa-lib@1.0.0')}# c${String.fromCharCode(13)}  evil@6.6.6: {resolution: {tarball: 'https://evil.example/e.tgz'}}\n`,
       ],
-    ])('%s — lock-файл не прочитан, а не «чисто»', (_name, packages) => {
+    ])('%s: the lockfile is not read, not "clean"', (_name, packages) => {
       const dir = project({
         'package.json': json({
           name: 'root',
@@ -346,11 +346,11 @@ describe('RunCheck: сценарии', () => {
         { disabled: { 'new-dependency': REASON }, sources: sources() },
         { 'aa-lib': OLD },
       );
-      expect(findings(report, 'input')).toEqual(['broken|вход гейта|pnpm-lock.yaml']);
+      expect(findings(report, 'input')).toEqual(['broken|gate input|pnpm-lock.yaml']);
       expect(ExitCodeOf.report(report)).toBe(2);
     });
 
-    it('реестр установки из .npmrc проекта вне списка — нарушение, хотя defaultRegistry разрешён', () => {
+    it('an install registry from the project .npmrc outside the list is a violation although defaultRegistry is allowed', () => {
       const dir = project({
         'package.json': json({
           name: 'root',
@@ -358,7 +358,7 @@ describe('RunCheck: сценарии', () => {
           packageManager: 'pnpm@12.4.1',
           dependencies: { 'aa-lib': '1.0.0' },
         }),
-        '.npmrc': '//evil.example/:_authToken=не-читается\nregistry=https://evil.example/npm/\n',
+        '.npmrc': '//evil.example/:_authToken=never-read\nregistry=https://evil.example/npm/\n',
         'pnpm-lock.yaml': pnpmLock(
           deps('dependencies', { 'aa-lib': ['1.0.0', '1.0.0'] }),
           registryPackage('aa-lib@1.0.0'),
@@ -370,10 +370,10 @@ describe('RunCheck: сценарии', () => {
         { 'aa-lib': OLD },
       );
       expect(findings(report, 'source')).toEqual(['violation|registry|.npmrc']);
-      expect(JSON.stringify(report)).not.toContain('не-читается');
+      expect(JSON.stringify(report)).not.toContain('never-read');
     });
 
-    it('overrides: спецификатор подмены в importers — согласовано', () => {
+    it('overrides: an override specifier in importers is consistent', () => {
       const dir = project({
         'package.json': json({
           name: 'root',
@@ -396,7 +396,7 @@ describe('RunCheck: сценарии', () => {
       expect(findings(report, 'lock-mismatch')).toEqual([]);
     });
 
-    it('excludeLinksFromLockfile: ссылки нет в importers — согласовано; ссылка наружу — нарушение источника', () => {
+    it('excludeLinksFromLockfile: no link in importers is consistent; a link outward is a source violation', () => {
       const dir = project({
         'package.json': json({
           name: 'root',
@@ -412,7 +412,7 @@ describe('RunCheck: сценарии', () => {
       expect(findings(report, 'source')).toEqual(['violation|outer@link:../outside|pnpm-lock.yaml']);
     });
 
-    it('зависимость в двух полях package.json, pnpm пишет одну — согласовано', () => {
+    it('a dependency in two package.json fields, pnpm writes one: consistent', () => {
       const dir = project({
         'package.json': json({
           name: 'root',
@@ -434,7 +434,7 @@ describe('RunCheck: сценарии', () => {
       expect(findings(report, 'lock-mismatch')).toEqual([]);
     });
 
-    it('абсолютная ссылка link:/… — за пределами репозитория', () => {
+    it('an absolute link link:/… is outside the repository', () => {
       const dir = project({
         'package.json': json({
           name: 'root',
@@ -448,7 +448,7 @@ describe('RunCheck: сценарии', () => {
       expect(findings(report, 'source')).toEqual(['violation|abs@link:/etc/evil|pnpm-lock.yaml']);
     });
 
-    it('пакет с именем constructor не роняет правила', () => {
+    it('a package named constructor does not crash the rules', () => {
       const dir = project({
         'package.json': json({
           name: 'root',
@@ -477,7 +477,7 @@ describe('RunCheck: сценарии', () => {
       ).toEqual(['passed', 'passed', 'passed', 'passed']);
     });
 
-    it('допуск свежести версии без даты — «не проверено», а не «устарело»', () => {
+    it('a freshness allowance for a version without a date is "not verified", not "stale"', () => {
       const dir = project({
         'package.json': json({
           name: 'root',
@@ -495,10 +495,10 @@ describe('RunCheck: сценарии', () => {
         sources: sources(),
         freshness: { allow: { 'aa-lib@1.0.0': REASON } },
       });
-      expect(findings(report, 'freshness')).toEqual(['unverified|1 версий|<параметр config>']);
+      expect(findings(report, 'freshness')).toEqual(['unverified|1 versions|<config parameter>']);
     });
 
-    it('прямая зависимость указывает на пакет, которого в lock-файле нет, — нарушение, а не «рассмотрено 0»', () => {
+    it('a direct dependency points to a package the lockfile does not have: a violation, not "checked 0"', () => {
       const dir = project({
         'package.json': json({
           name: 'root',
@@ -517,7 +517,7 @@ describe('RunCheck: сценарии', () => {
       expect(ExitCodeOf.report(report)).toBe(1);
     });
 
-    it('переименованный пакет workspace — его зависимости не новые', () => {
+    it('a renamed workspace package: its dependencies are not new', () => {
       const dir = project({
         'package.json': json({ name: 'root', private: true, packageManager: 'pnpm@12.4.1' }),
         'pnpm-workspace.yaml': "packages:\n  - 'packages/*'\nallowBuilds: {}\n",
@@ -529,7 +529,7 @@ describe('RunCheck: сценарии', () => {
         'pnpm-lock.yaml': '',
       });
       GitRepo.init(dir);
-      GitRepo.commitAll(dir, 'база');
+      GitRepo.commitAll(dir, 'base');
       GitRepo.run(dir, ['mv', 'packages/old', 'packages/renamed']);
       TempDir.write(dir, {
         'pnpm-lock.yaml': [
@@ -558,7 +558,7 @@ describe('RunCheck: сценарии', () => {
       expect(status(report, 'new-dependency')).toBe('passed');
     });
 
-    it('pnpm 12 не читает ignore-scripts из .npmrc: пакет со скриптом без решения — нарушение', () => {
+    it('pnpm 12 does not read ignore-scripts from .npmrc: a package with a script without a decision is a violation', () => {
       const dir = project({
         'package.json': json({
           name: 'root',
@@ -583,7 +583,7 @@ describe('RunCheck: сценарии', () => {
       );
     });
 
-    it('pnpm 11 не читает onlyBuiltDependencies: решения нет', () => {
+    it('pnpm 11 does not read onlyBuiltDependencies: no decision', () => {
       const dir = project({
         'package.json': json({
           name: 'root',
@@ -605,7 +605,7 @@ describe('RunCheck: сценарии', () => {
       expect(findings(report, 'install-script')).toEqual(['violation|aa-lib@1.0.0|pnpm-lock.yaml']);
     });
 
-    it('catalog: судится диапазон из каталога pnpm-workspace.yaml', () => {
+    it('catalog: the range from the pnpm-workspace.yaml catalog is judged', () => {
       const dir = project({
         'package.json': json({
           name: 'root',
@@ -628,7 +628,7 @@ describe('RunCheck: сценарии', () => {
       expect(findings(report, 'floating-range')).toEqual(['violation|aa-lib|package.json']);
     });
 
-    it('известные законные имена не похожи на популярные; соседи внутри популярного scope — тоже', () => {
+    it('known legitimate names do not look like popular ones; neighbours inside a popular scope too', () => {
       const names = [
         '@angular-devkit/core',
         '@angular-devkit/schematics',
@@ -653,7 +653,7 @@ describe('RunCheck: сценарии', () => {
   });
 
   describe('npm', () => {
-    it('пакет из bundleDependencies с install-скриптом — судится (npm его выполняет)', () => {
+    it('a package from bundleDependencies with an install script is judged (npm runs it)', () => {
       const dir = project({
         'package.json': json({ name: 'root', dependencies: { bund: '1.0.0' } }),
         'package-lock.json': json({
@@ -687,7 +687,7 @@ describe('RunCheck: сценарии', () => {
       expect(findings(report, 'source')).toEqual([]);
     });
 
-    it('git по ssh:// без коммита под допуском — нарушение закрепления', () => {
+    it('git over ssh:// without a commit under an allowance is a pinning violation', () => {
       const spec = 'git+ssh://git@example.com/x/gg.git#main';
       const dir = project({
         'package.json': json({ name: 'p', dependencies: { gg: spec } }),
@@ -706,11 +706,11 @@ describe('RunCheck: сценарии', () => {
         sources: sources({ allow: { 'gg@ssh://git@example.com/x/gg.git': REASON } }),
       });
       expect(report.findings.filter((finding) => finding.rule === 'source').map((f) => f.reason)).toEqual([
-        'git-зависимость не закреплена коммитом (40 hex)',
+        'git dependency is not pinned by a commit (40 hex)',
       ]);
     });
 
-    it('схема адреса в верхнем регистре — тот же реестр; закодированный «/» в пути — не реестр', () => {
+    it('an address scheme in uppercase is the same registry; an encoded "/" in the path is not a registry', () => {
       const dir = project({
         'package.json': json({ name: 'p', dependencies: { a: '1.0.0', b: '1.0.0' } }),
         'package-lock.json': json({
@@ -744,7 +744,7 @@ describe('RunCheck: сценарии', () => {
     });
   });
 
-  describe('настройка и спецификаторы', () => {
+  describe('configuration and specifiers', () => {
     const plain = (): string =>
       project({
         'package.json': json({
@@ -755,7 +755,7 @@ describe('RunCheck: сценарии', () => {
         'pnpm-lock.yaml': pnpmLock('{}', ''),
       });
 
-    it('путь /abs, ~/path и jsr: — не «неразобранный спецификатор»', () => {
+    it('the path /abs, ~/path and jsr: are not "an unparsed specifier"', () => {
       const report = check(plain(), {
         disabled: { 'new-dependency': REASON, 'lock-mismatch': REASON },
         sources: sources(),
@@ -763,19 +763,19 @@ describe('RunCheck: сценарии', () => {
       expect(findings(report, 'floating-range')).toEqual([]);
     });
 
-    it('disabled.input — отказ настройки, а не ключ, который молча ничего не делает', () => {
+    it('disabled.input is a configuration refusal, not a key that silently does nothing', () => {
       const report = check(plain(), { disabled: { input: REASON } } as DepsGuardConfig);
-      expect(findings(report, 'input')).toEqual(['broken|вход гейта|deps-guard.json']);
+      expect(findings(report, 'input')).toEqual(['broken|gate input|deps-guard.json']);
     });
 
-    it('причина из 15 эмодзи — короче 30 знаков', () => {
+    it('a reason of 15 emoji is shorter than 30 characters', () => {
       const report = check(plain(), {
         disabled: { 'new-dependency': REASON, 'lock-mismatch': REASON },
         sources: sources(),
         floatingRanges: { allow: { abs: String.fromCodePoint(0x1f512).repeat(15) } },
       });
       expect(findings(report, 'floating-range')).toEqual([
-        'violation|floatingRanges.allow["abs"]|<параметр config>',
+        'violation|floatingRanges.allow["abs"]|<config parameter>',
       ]);
     });
   });

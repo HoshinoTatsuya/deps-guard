@@ -1,4 +1,4 @@
 import type { RULE } from '../constants/rule.constant';
 
-/** Идентификатор правила гейта (`RULE`). */
+/** A gate rule identifier (`RULE`). */
 export type RuleId = keyof typeof RULE;

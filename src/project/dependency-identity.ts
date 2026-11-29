@@ -5,15 +5,15 @@ import type { YamlObject } from '../types/yaml-object.type';
 import { PnpmCatalog } from './pnpm-catalog';
 
 /**
- * Что за зависимость объявлена: пакет реестра — его настоящее имя (у
- * `npm:`-алиаса — имя цели); пакет не из реестра — имя и источник
- * `имя@источник` (git — адрес без коммита, архив — адрес, каталог и архив на
- * диске — путь от корня, ссылка — её цель). Ключ package.json, под которым
- * сменили источник (`aa-lib: ^1.0.0` → `aa-lib: https://…/bb-lib-1.0.0.tgz`,
- * → `aa-lib: git+https://…`), — другая зависимость: под старым именем ставится
- * чужой код. Смена коммита git той же зависимостью остаётся.
- * `workspace:` — проект этого же репозитория, по имени; `catalog:` — по записи
- * каталога pnpm-workspace.yaml.
+ * What dependency is declared: a registry package is its real name (for
+ * an `npm:` alias, the target name); a package not from a registry is the name and the source
+ * `name@source` (git: the URL without the commit, an archive: the URL, a directory and an archive on
+ * disk: the path from the root, a link: its target). A package.json key under which
+ * the source was changed (`aa-lib: ^1.0.0` → `aa-lib: https://…/bb-lib-1.0.0.tgz`,
+ * → `aa-lib: git+https://…`) is another dependency: someone else's code is installed under the old
+ * name. A change of the git commit stays the same dependency.
+ * `workspace:` is a project of this same repository, by name; `catalog:` is by the entry
+ * of the pnpm-workspace.yaml catalog.
  */
 export class DependencyIdentity {
   public static of(name: string, specifier: string, importer: string, pnpmSettings: YamlObject): string {

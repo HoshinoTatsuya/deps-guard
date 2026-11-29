@@ -5,59 +5,59 @@ import type { DependencyField } from './dependency-field.type';
 import type { RangeKind } from './range-kind.type';
 import type { RuleId } from './rule-id.type';
 
-/** Настройка гейта (`deps-guard.json` в корне проекта). Неизвестный ключ — отказ. */
+/** The gate configuration (`deps-guard.json` in the project root). An unknown key is refused. */
 export interface DepsGuardConfig {
-  /** Lock-файл относительно корня; без ключа — единственный из pnpm-lock.yaml, package-lock.json, yarn.lock. */
+  /** The lockfile relative to the root; without the key, the only one of pnpm-lock.yaml, package-lock.json, yarn.lock. */
   readonly lockfile?: string;
-  /** Отключённые правила: правило → причина. */
+  /** Disabled rules: rule → reason. */
   readonly disabled?: Readonly<Partial<Record<RuleId, string>>>;
   readonly newDependencies?: {
     readonly baseline?: BaselineSource;
-    /** Имя зависимости → причина её появления. */
+    /** Dependency name → the reason it appeared. */
     readonly allow?: AllowList;
   };
   readonly installScripts?: {
-    /** Имя пакета → почему его install-скрипту можно доверять. */
+    /** Package name → why its install script can be trusted. */
     readonly allow?: AllowList;
     /**
-     * Для npm и yarn (они не умеют разрешать скрипты по списку): как в CI
-     * запрещены остальные скрипты (например, `npm ci --ignore-scripts` и
-     * явный `npm rebuild` разрешённых). Без ключа — «не проверено».
+     * For npm and yarn (they cannot allow scripts by a list): how CI
+     * forbids the other scripts (for example, `npm ci --ignore-scripts` and
+     * an explicit `npm rebuild` of the allowed ones). Without the key, "not verified".
      */
     readonly othersBlockedBy?: string;
   };
   readonly sources?: {
-    /** Разрешённые реестры (префиксы адресов). Пусто — ни один не разрешён. */
+    /** Allowed registries (URL prefixes). Empty means none is allowed. */
     readonly registries?: readonly string[];
-    /** Реестр, из которого ставятся пакеты без адреса в lock-файле. */
+    /** The registry packages without a URL in the lockfile are installed from. */
     readonly defaultRegistry?: string;
-    /** Имя пакета → почему ему можно не-реестровый источник (git, file, http). */
+    /** Package name → why it may have a non-registry source (git, file, http). */
     readonly allow?: AllowList;
   };
   readonly typosquatting?: {
-    /** Свой список популярных пакетов (JSON `{ "names": [...] }`) вместо встроенного. */
+    /** A custom popular package list (JSON `{ "names": [...] }`) instead of the built-in one. */
     readonly popularFile?: string;
     readonly allow?: AllowList;
   };
   readonly freshness?: {
-    /** Порог в днях; по умолчанию 7. */
+    /** The threshold in days; 7 by default. */
     readonly minAgeDays?: number;
-    /** Кэш метаданных реестра в репозитории (`deps-guard metadata`). */
+    /** The registry metadata cache in the repository (`deps-guard metadata`). */
     readonly metadataFile?: string;
-    /** `имя@версия` → причина взять свежую версию. */
+    /** `name@version` → the reason to take a fresh version. */
     readonly allow?: AllowList;
   };
   readonly floatingRanges?: {
-    /** Запрещённые виды; по умолчанию — все. */
+    /** Forbidden kinds; all by default. */
     readonly forbid?: readonly RangeKind[];
-    /** Проверяемые поля; по умолчанию — все три. */
+    /** Checked fields; all three by default. */
     readonly fields?: readonly DependencyField[];
     readonly allow?: AllowList;
   };
   /**
-   * Пакеты, которых не должно быть в установленном дереве (прямо, транзитивно,
-   * peer, optional, под алиасом). Нет ключа или пустой перечень — правило
-   * ничего не запрещает: это перечень проекта, а не контроль доступа.
+   * Packages that must not be in the installed tree (directly, transitively,
+   * peer, optional, under an alias). No key or an empty list means the rule
+   * bans nothing: this is a project list, not access control.
    */
   readonly bannedPackages?: readonly BannedPackage[];
 }

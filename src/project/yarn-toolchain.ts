@@ -11,27 +11,27 @@ import { YamlSubsetError } from '../yaml/yaml-subset.error';
 import { DependencyIdentity } from './dependency-identity';
 
 /**
- * Код и зависимости, которые вносит в установку `.yarnrc.yml` yarn 2+, — как
- * прямые зависимости (их судит `new-dependency` относительно базы):
+ * Code and dependencies that `.yarnrc.yml` of yarn 2+ brings into the install, treated as
+ * direct dependencies (judged by `new-dependency` relative to the base):
  *
- * - `yarnPath` — файл yarn из репозитория: его исполняет ЛЮБАЯ команда yarn;
- * - `plugins` — файлы плагинов (запись строкой или `path:`): тоже исполняются
- *   любой командой, `checksum` записи yarn 4.0.2 не сверяет (замер);
- * - `packageExtensions.<селектор>.dependencies` — зависимости, которые yarn
- *   добавляет чужому пакету (в yarn.lock они видны пакетами дерева, а у
- *   расширяемого пакета — нет).
+ * - `yarnPath`: a yarn file from the repository, run by ANY yarn command;
+ * - `plugins`: plugin files (an entry as a string or `path:`), also run
+ *   by any command; yarn 4.0.2 does not verify the entry `checksum` (measured);
+ * - `packageExtensions.<selector>.dependencies`: dependencies yarn
+ *   adds to someone else's package (in yarn.lock they are visible as tree packages, while the
+ *   extended package does not show them).
  *
- * Предмет файла — `yarnPath@<путь>#sha256=<хэш>` / `plugin@<путь>#sha256=<хэш>`:
- * смена пути ИЛИ содержимого — новый предмет. Путь вне репозитория, файл,
- * который не прочитан, плагин без `path` (yarn его не загрузит: `spec` по
- * адресу он не скачивает — замер), запись не по форме — «не прочитано».
+ * The identity of a file is `yarnPath@<path>#sha256=<hash>` / `plugin@<path>#sha256=<hash>`:
+ * a change of the path OR the contents is a new identity. A path outside the repository, a file
+ * that was not read, a plugin without `path` (yarn will not load it: it does not download a `spec` by
+ * URL, measured), an entry not in the form are "not read".
  */
 export class YarnToolchain {
   public static readonly FILE = '.yarnrc.yml';
 
   /**
-   * Предметы `.yarnrc.yml` с текстом `text`; `read` — содержимое файла
-   * репозитория по пути от корня (`undefined` — нет или не прочитан).
+   * `.yarnrc.yml` identities from the text `text`; `read` is the contents of a
+   * repository file by a path from the root (`undefined` means missing or not read).
    */
   public static entries(
     text: string | undefined,
@@ -62,18 +62,18 @@ export class YarnToolchain {
       const line = document.lineOf(settings, 'yarnPath');
       const path = settings.yarnPath;
       if (typeof path !== 'string' || path === '') {
-        fail('yarnPath: ожидался путь к файлу', line);
+        fail('yarnPath: expected a file path', line);
       }
       add(
         YarnToolchain.fileSubject('yarnPath', path as string, read, label, line),
         line,
-        `yarnPath: ${String(path)} — исполняется любой командой yarn`,
+        `yarnPath: ${String(path)} — run by any yarn command`,
       );
     }
     const plugins = settings.plugins;
     if (plugins !== undefined && plugins !== null) {
       if (!Array.isArray(plugins)) {
-        fail('plugins: ожидался список', document.lineOf(settings, 'plugins'));
+        fail('plugins: expected a list', document.lineOf(settings, 'plugins'));
       }
       const line = document.lineOf(settings, 'plugins');
       for (const plugin of plugins as unknown[]) {
@@ -82,15 +82,15 @@ export class YarnToolchain {
         if (typeof path !== 'string' || path === '') {
           fail(
             typeof body?.spec === 'string'
-              ? `plugins: плагин «${body.spec}» без path — yarn его не загрузит (spec не скачивается); запишите path к файлу в репозитории`
-              : 'plugins: ожидалась строка-путь или { path: … }',
+              ? `plugins: plugin "${body.spec}" without path — yarn will not load it (spec is not downloaded); write a path to a file in the repository`
+              : 'plugins: expected a path string or { path: … }',
             line,
           );
         }
         add(
           YarnToolchain.fileSubject('plugin', path as string, read, label, line),
           line,
-          `plugins: ${String(path)} — исполняется любой командой yarn`,
+          `plugins: ${String(path)} — run by any yarn command`,
         );
       }
     }
@@ -98,15 +98,15 @@ export class YarnToolchain {
     if (extensions !== undefined && extensions !== null) {
       const table =
         YarnToolchain.object(extensions) ??
-        fail('packageExtensions: ожидалось отображение', document.lineOf(settings, 'packageExtensions'));
+        fail('packageExtensions: expected a mapping', document.lineOf(settings, 'packageExtensions'));
       for (const [selector, extension] of Object.entries(table)) {
         const line = document.lineOf(table, selector);
         const body =
           YarnToolchain.object(extension) ??
-          fail(`packageExtensions["${selector}"]: ожидалось отображение`, line);
+          fail(`packageExtensions["${selector}"]: expected a mapping`, line);
         for (const key of Object.keys(body)) {
           if (!['dependencies', 'peerDependencies', 'peerDependenciesMeta'].includes(key)) {
-            fail(`packageExtensions["${selector}"].${key}: поле не разобрано`, line);
+            fail(`packageExtensions["${selector}"].${key}: field not parsed`, line);
           }
         }
         const deps = body.dependencies;
@@ -115,18 +115,18 @@ export class YarnToolchain {
         }
         const map =
           YarnToolchain.object(deps) ??
-          fail(`packageExtensions["${selector}"].dependencies: ожидалось отображение`, line);
+          fail(`packageExtensions["${selector}"].dependencies: expected a mapping`, line);
         for (const [name, specifier] of Object.entries(map)) {
           if (typeof specifier !== 'string') {
             fail(
-              `packageExtensions["${selector}"].dependencies.${name}: ожидалась строка`,
+              `packageExtensions["${selector}"].dependencies.${name}: expected a string`,
               document.lineOf(map, name) ?? line,
             );
           }
           add(
             DependencyIdentity.of(name, specifier as string, '.', Object.create(null)),
             document.lineOf(map, name) ?? line,
-            `packageExtensions["${selector}"].dependencies: ${name}@${String(specifier)} — yarn добавляет её пакету`,
+            `packageExtensions["${selector}"].dependencies: ${name}@${String(specifier)} — yarn adds it to the package`,
           );
         }
       }
@@ -134,7 +134,7 @@ export class YarnToolchain {
     return found;
   }
 
-  /** Предметы `.yarnrc.yml` рабочего дерева (файлы — с диска, только внутри корня). */
+  /** `.yarnrc.yml` identities of the working tree (files from disk, only inside the root). */
   public static onDisk(root: string): Array<{ name: string; line?: number; what: string }> {
     const path = join(root, YarnToolchain.FILE);
     return YarnToolchain.entries(
@@ -143,7 +143,7 @@ export class YarnToolchain {
     );
   }
 
-  /** Файл репозитория по пути от корня; ссылка, ведущая за пределы корня, — не прочитан. */
+  /** A repository file by a path from the root; a link leading outside the root is not read. */
   public static diskReader(root: string): (path: string) => string | undefined {
     return (path) => {
       try {
@@ -165,11 +165,15 @@ export class YarnToolchain {
   ): string {
     const path = posix.normalize(raw.replace(/\\/g, '/'));
     if (PackageOrigin.isAbsolute(raw) || path === '..' || path.startsWith('../')) {
-      throw new InputUnreadableError(label, `${kind}: ${raw} — вне репозитория: гейт его не видит`, line);
+      throw new InputUnreadableError(
+        label,
+        `${kind}: ${raw} — outside the repository: the gate does not see it`,
+        line,
+      );
     }
     const text = read(path);
     if (text === undefined) {
-      throw new InputUnreadableError(label, `${kind}: файл ${path} не прочитан`, line);
+      throw new InputUnreadableError(label, `${kind}: file ${path} not read`, line);
     }
     return `${kind}@${path}#sha256=${createHash('sha256').update(text).digest('hex')}`;
   }

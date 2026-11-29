@@ -2,13 +2,13 @@ import { PackageOrigin } from '../lockfile/package-origin';
 import type { RangeKind } from '../types/range-kind.type';
 
 /**
- * Вид спецификатора версии в package.json: `exact` — одна версия; плавающие —
- * {@link RangeKind}; `protocol` — не диапазон реестра по
- * {@link PackageOrigin.fromSpecifier} (`workspace:`, `file:`, git в любой
- * записи, включая `ssh://` и `git@хост:`, адрес, путь; источник судит правило
- * источников); `unknown` — не
- * разобран (запрещён всегда: неразобранное не считается точным). У `npm:` и
- * `jsr:` судится диапазон цели (`npm:foo@^1` — `caret`).
+ * The kind of a version specifier in package.json: `exact` is one version; floating ones are
+ * {@link RangeKind}; `protocol` is not a registry range by
+ * {@link PackageOrigin.fromSpecifier} (`workspace:`, `file:`, git in any
+ * form, including `ssh://` and `git@host:`, a URL, a path; the source is judged by the source
+ * rule); `unknown` is not
+ * parsed (always forbidden: what is not parsed does not count as exact). For `npm:` and
+ * `jsr:` the target range is judged (`npm:foo@^1` is `caret`).
  */
 export class SpecifierKind {
   public static of(specifier: string): RangeKind | 'exact' | 'protocol' | 'unknown' {
@@ -20,7 +20,7 @@ export class SpecifierKind {
       }
       return range === '' ? 'tag' : SpecifierKind.of(range);
     }
-    // Не диапазон реестра — то же решение, что у источника: git, адрес, путь, протокол.
+    // Not a registry range: the same decision as for the source: git, a URL, a path, a protocol.
     if (PackageOrigin.fromSpecifier(spec).kind !== 'registry-default') {
       return 'protocol';
     }

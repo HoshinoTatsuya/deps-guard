@@ -32,7 +32,7 @@ describe('WorkspaceDirs', () => {
     expect(WorkspaceDirs.match('pnpm', patterns, DIRS)).toEqual(expected);
   });
 
-  it('у npm и yarn test/ не исключается, node_modules — всегда', () => {
+  it('for npm and yarn test/ is not excluded, node_modules always is', () => {
     expect(WorkspaceDirs.match('yarn', ['packages/**'], DIRS)).toEqual([
       'packages/a',
       'packages/b',
@@ -42,7 +42,7 @@ describe('WorkspaceDirs', () => {
     expect(WorkspaceDirs.match('npm', ['apps/**'], DIRS)).toEqual(['apps/web']);
   });
 
-  it('шаблоны: pnpm — packages, npm и yarn — workspaces (массив или { packages })', () => {
+  it('patterns: pnpm uses packages, npm and yarn use workspaces (an array or { packages })', () => {
     expect(WorkspaceDirs.patterns('pnpm', { workspaces: ['x/*'] }, { packages: ['p/*'] })).toEqual(['p/*']);
     expect(WorkspaceDirs.patterns('npm', { workspaces: ['x/*'] }, { packages: ['p/*'] })).toEqual(['x/*']);
     expect(
@@ -55,14 +55,14 @@ describe('WorkspaceDirs', () => {
     ['{a,b}', ['packages/{a,b}']],
     ['[ab]', ['packages/[ab]']],
     ['extglob', ['packages/@(a|b)']],
-    ['не список', 'packages/*'],
-    ['не строка', [1]],
-    ['пустой', ['']],
-  ])('шаблон вне подмножества (%s) — отказ, а не «ничего не совпало»', (_name, workspaces) => {
+    ['not a list', 'packages/*'],
+    ['not a string', [1]],
+    ['empty', ['']],
+  ])('a pattern outside the subset (%s) is refused, not "nothing matched"', (_name, workspaces) => {
     expect(() => WorkspaceDirs.patterns('npm', { workspaces }, {})).toThrow(InputUnreadableError);
   });
 
-  it('на диске: каталоги с package.json, со скрытыми (как в списке файлов git), без node_modules и .git', () => {
+  it('on disk: directories with package.json, including hidden ones (as in the git file list), without node_modules and .git', () => {
     const dir = TempDir.create({
       'package.json': '{}',
       'packages/a/package.json': '{}',
@@ -86,23 +86,23 @@ describe('WorkspaceDirs', () => {
   });
 
   it.each([
-    ['выход из корня', '../x/*'],
-    ['абсолютный путь', '/abs/*'],
-    ['диск Windows', 'C:/x/*'],
-    ['обратный слэш', 'packages\\*'],
-    ['выход из корня в исключении', '!../x'],
-  ])('шаблон %s — отказ', (_name, pattern) => {
+    ['leaving the root', '../x/*'],
+    ['an absolute path', '/abs/*'],
+    ['a Windows drive', 'C:/x/*'],
+    ['a backslash', 'packages\\*'],
+    ['leaving the root in an exclusion', '!../x'],
+  ])('pattern %s is refused', (_name, pattern) => {
     expect(() => WorkspaceDirs.patterns('npm', { workspaces: [pattern] }, {})).toThrow(InputUnreadableError);
   });
 
-  it('явный сегмент на «.» заходит в скрытый каталог, «*» и «**» — нет', () => {
+  it('an explicit segment starting with "." enters a hidden directory, "*" and "**" do not', () => {
     const dirs = ['.tools/a', 'packages/.x', 'packages/a'];
     expect(WorkspaceDirs.match('yarn', ['.tools/*'], dirs)).toEqual(['.tools/a']);
     expect(WorkspaceDirs.match('yarn', ['**'], dirs)).toEqual(['packages/a']);
     expect(WorkspaceDirs.match('yarn', ['packages/.x'], dirs)).toEqual(['packages/.x']);
   });
 
-  it('каталог-ссылка и каталог глубже MAX_DEPTH — «не прочитано», если до них дотягивается шаблон', () => {
+  it('a directory link and a directory deeper than MAX_DEPTH are "not read" if a pattern reaches them', () => {
     const deep = Array.from({ length: WorkspaceDirs.MAX_DEPTH + 1 }, (_, i) => `d${i}`).join('/');
     const dir = TempDir.create({
       'package.json': '{}',

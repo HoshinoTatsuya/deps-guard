@@ -1,10 +1,10 @@
-/** package.json проекта или пакета workspace. */
+/** package.json of a project or a workspace package. */
 export interface Manifest {
-  /** Каталог относительно корня (`.` — корень). */
+  /** The directory relative to the root (`.` is the root). */
   readonly importer: string;
-  /** Путь к package.json относительно корня. */
+  /** The path to package.json relative to the root. */
   readonly path: string;
   readonly json: Readonly<Record<string, unknown>>;
-  /** Строка ключа зависимости в файле: `поле/имя` → номер строки. */
+  /** The line of a dependency key in the file: `field/name` → line number. */
   readonly lines: ReadonlyMap<string, number>;
 }

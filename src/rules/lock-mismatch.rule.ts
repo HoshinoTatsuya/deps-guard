@@ -12,19 +12,19 @@ import type { RuleContext } from '../types/rule-context.type';
 import type { RuleOutcome } from '../types/rule-outcome.type';
 
 /**
- * Правило 6 (вторая половина). package.json и lock-файл согласованы: каждая
- * прямая зависимость записана в lock-файле с тем же спецификатором и в том же
- * поле, в lock-файле нет прямых зависимостей, которых нет в package.json, а
- * каждая записанная прямая зависимость указывает на пакет, который в
- * lock-файле есть. Расхождение значит, что ставится не то, что проверено:
- * `--frozen-lockfile` упадёт, а `install` без него перерешит дерево мимо гейта.
+ * Rule 6 (the second half). package.json and the lockfile agree: every
+ * direct dependency is written in the lockfile with the same specifier and in the same
+ * field, the lockfile has no direct dependencies that package.json does not have, and
+ * every written direct dependency points to a package the
+ * lockfile has. A divergence means something other than what was checked gets installed:
+ * `--frozen-lockfile` fails, and `install` without it re-resolves the tree past the gate.
  *
- * Согласованным считается и то, что менеджер пишет иначе, чем package.json:
- * спецификатор из `overrides` lock-файла pnpm, ссылки `link:` при
- * `excludeLinksFromLockfile`, зависимость, объявленная в двух полях (менеджер
- * пишет её в одно из них), у yarn 1 — зависимость на пакет workspace (yarn
- * его не пишет в yarn.lock; совпадение диапазона с версией пакета проверяет
- * сам yarn при `--frozen-lockfile`).
+ * What the manager writes differently from package.json also counts as agreeing:
+ * a specifier from the `overrides` of a pnpm lockfile, `link:` links with
+ * `excludeLinksFromLockfile`, a dependency declared in two fields (the manager
+ * writes it into one of them), for yarn 1 a dependency on a workspace package (yarn
+ * does not write it into yarn.lock; the match of the range with the package version is checked by
+ * yarn itself with `--frozen-lockfile`).
  */
 export class LockMismatchRule {
   public static readonly id = 'lock-mismatch' as const;
@@ -61,7 +61,7 @@ export class LockMismatchRule {
           ) {
             violation(
               name,
-              `в ${lock.path} нет записи «${name}@${first.specifier}»: lock-файл устарел`,
+              `${lock.path} has no entry "${name}@${first.specifier}": the lockfile is stale`,
               manifest.path,
               first.line,
             );
@@ -72,12 +72,12 @@ export class LockMismatchRule {
       const locked = Object.hasOwn(lock.importers, manifest.importer)
         ? lock.importers[manifest.importer]
         : undefined;
-      // Корень без зависимостей pnpm v6 в importers не пишет; проект workspace — пишет всегда.
+      // pnpm v6 does not write a root without dependencies into importers; a workspace project is always written.
       if (locked === undefined && manifest.importer !== '.') {
         checked += 1;
         violation(
           manifest.importer,
-          `проекта ${manifest.importer} (${manifest.path}) нет в ${lock.path}: lock-файл устарел`,
+          `project ${manifest.importer} (${manifest.path}) is not in ${lock.path}: the lockfile is stale`,
           manifest.path,
         );
       }
@@ -89,19 +89,19 @@ export class LockMismatchRule {
           if (!(lock.linksOmitted && deps.every((dep) => /^link:/i.test(dep.specifier)))) {
             violation(
               name,
-              `${first.field}: «${first.specifier}» нет в ${lock.path} (проект ${manifest.importer}): lock-файл устарел`,
+              `${first.field}: "${first.specifier}" is not in ${lock.path} (project ${manifest.importer}): the lockfile is stale`,
               manifest.path,
               first.line,
             );
           }
           continue;
         }
-        // yarn 2+ пишет прямые зависимости одним списком — поле не сравнивается.
+        // yarn 2+ writes direct dependencies as one list: the field is not compared.
         const same = lock.directFieldsMerged ? deps[0] : deps.find((dep) => dep.field === entry.field);
         if (!same) {
           violation(
             name,
-            `поле расходится: package.json ${deps.map((dep) => dep.field).join(', ')}, ${lock.path} ${entry.field}`,
+            `field differs: package.json ${deps.map((dep) => dep.field).join(', ')}, ${lock.path} ${entry.field}`,
             manifest.path,
             first.line,
           );
@@ -111,7 +111,7 @@ export class LockMismatchRule {
         ) {
           violation(
             name,
-            `спецификатор расходится: package.json «${same.specifier}», ${lock.path} «${entry.specifier}»`,
+            `specifier differs: package.json "${same.specifier}", ${lock.path} "${entry.specifier}"`,
             manifest.path,
             same.line,
           );
@@ -122,7 +122,7 @@ export class LockMismatchRule {
           checked += 1;
           violation(
             name,
-            `в ${lock.path} (проект ${manifest.importer}) есть, в ${manifest.path} нет`,
+            `present in ${lock.path} (project ${manifest.importer}), absent in ${manifest.path}`,
             lock.path,
             entry.line,
           );
@@ -140,7 +140,7 @@ export class LockMismatchRule {
       checked += 1;
       violation(
         dangling.name,
-        `проект ${dangling.importer}: прямая зависимость указывает на «${dangling.version}», а такого пакета в ${lock.path} нет — дерево не проверено`,
+        `project ${dangling.importer}: a direct dependency points to "${dangling.version}", but ${lock.path} has no such package — the tree is not verified`,
         lock.path,
         dangling.line,
       );
@@ -151,8 +151,8 @@ export class LockMismatchRule {
   }
 
   /**
-   * Спецификатор package.json записан в lock-файле: как есть, а у yarn 2+ — и
-   * в форме дескриптора (`^1.0.0` → `npm:^1.0.0`).
+   * A package.json specifier is written in the lockfile: as is, and for yarn 2+ also
+   * in the descriptor form (`^1.0.0` → `npm:^1.0.0`).
    */
   private static sameAsLocked(lock: Lockfile, declared: string, locked: string): boolean {
     return (
@@ -162,9 +162,9 @@ export class LockMismatchRule {
   }
 
   /**
-   * yarn 2+: прямая зависимость, которую `resolutions` корневого package.json
-   * (ключ `имя` или `имя@диапазон`) подменяет дескриптором, записанным в
-   * lock-файле, — не висячая (так yarn пишет `patch:` из resolutions).
+   * yarn 2+: a direct dependency that `resolutions` of the root package.json
+   * (the key `name` or `name@range`) replaces with a descriptor written in the
+   * lockfile is not dangling (that is how yarn writes `patch:` from resolutions).
    */
   private static resolvedByBerryResolutions(
     lock: Lockfile,
@@ -188,10 +188,10 @@ export class LockMismatchRule {
   }
 
   /**
-   * yarn 4.10+: прямая зависимость `catalog:[имя]` записана в проекте как в
-   * package.json, а пакет — под дескриптором диапазона из каталога
-   * `.yarnrc.yml` (`catalog:` → `npm:^1.0.0`). Записи в каталоге нет или
-   * дескриптора нет в lock-файле — висячая.
+   * yarn 4.10+: a direct dependency `catalog:[name]` is written in the project as in
+   * package.json, and the package under the descriptor of the range from the
+   * `.yarnrc.yml` catalog (`catalog:` → `npm:^1.0.0`). No entry in the catalog or
+   * no descriptor in the lockfile means dangling.
    */
   private static resolvedByBerryCatalog(context: RuleContext, name: string, specifier: string): boolean {
     const lock = context.lock;
@@ -207,7 +207,7 @@ export class LockMismatchRule {
     );
   }
 
-  /** Спецификатор lock-файла — подмена из `overrides` pnpm для этой зависимости. */
+  /** The lockfile specifier is an override from pnpm `overrides` for this dependency. */
   private static overridden(lock: Lockfile, name: string, specifier: string): boolean {
     return Object.entries(lock.overrides ?? {}).some(
       ([selector, value]) =>
@@ -216,7 +216,7 @@ export class LockMismatchRule {
     );
   }
 
-  /** Равны, или пути `file:`/`link:` равны после нормализации (`file:./x` и `file:x`). */
+  /** Equal, or the `file:`/`link:` paths are equal after normalisation (`file:./x` and `file:x`). */
   private static sameSpecifier(a: string, b: string): boolean {
     const path = /^(file|link):(.*)$/i;
     const left = path.exec(a);
@@ -230,14 +230,14 @@ export class LockMismatchRule {
     );
   }
 
-  /** Config-зависимости pnpm-workspace.yaml и lock-файла: те же имена и версии. */
+  /** Config dependencies of pnpm-workspace.yaml and of the lockfile: the same names and versions. */
   /**
-   * pnpm 9.5+: прямая зависимость `catalog:[имя]` решена по диапазону каталога,
-   * записанному в lock-файле (`catalogs.<имя>.<пакет>.specifier`). Каталог
-   * pnpm-workspace.yaml изменён без переустановки — `pnpm install
-   * --frozen-lockfile` откажет (ERR_PNPM_LOCKFILE_CONFIG_MISMATCH), а обычный
-   * install перерешит дерево мимо проверенного: сверка `catalog:` с `catalog:`
-   * в importers этого не видит. Записи в каталоге нет — дело floating-range.
+   * pnpm 9.5+: a direct dependency `catalog:[name]` is resolved by the catalog range
+   * written in the lockfile (`catalogs.<name>.<package>.specifier`). The pnpm-workspace.yaml
+   * catalog changed without a reinstall: `pnpm install
+   * --frozen-lockfile` refuses (ERR_PNPM_LOCKFILE_CONFIG_MISMATCH), and an ordinary
+   * install re-resolves the tree past what was checked: comparing `catalog:` with `catalog:`
+   * in importers does not see this. No entry in the catalog is the business of floating-range.
    */
   private static pnpmCatalogs(
     context: RuleContext,
@@ -266,7 +266,7 @@ export class LockMismatchRule {
         if (entry?.specifier !== found.range) {
           violation(
             dep.name,
-            `каталог ${catalogs.file} ${found.label}, в ${context.lock.path} catalogs.${catalogName} ${entry === undefined ? '— нет записи' : `«${entry.specifier}»`}: lock-файл устарел`,
+            `catalog ${catalogs.file} ${found.label}, in ${context.lock.path} catalogs.${catalogName} ${entry === undefined ? '— no entry' : `"${entry.specifier}"`}: the lockfile is stale`,
             manifest.path,
             dep.line,
           );
@@ -293,14 +293,14 @@ export class LockMismatchRule {
       if (entry === undefined) {
         violation(
           config.name,
-          `configDependencies: «${version}» нет в ${context.lock.path}: lock-файл устарел`,
+          `configDependencies: "${version}" is not in ${context.lock.path}: the lockfile is stale`,
           PnpmWorkspace.FILE,
           config.line,
         );
       } else if (entry.specifier !== version) {
         violation(
           config.name,
-          `config-зависимость расходится: ${PnpmWorkspace.FILE} «${version}», ${context.lock.path} «${entry.specifier}»`,
+          `config dependency differs: ${PnpmWorkspace.FILE} "${version}", ${context.lock.path} "${entry.specifier}"`,
           PnpmWorkspace.FILE,
           config.line,
         );
@@ -312,7 +312,7 @@ export class LockMismatchRule {
         checked += 1;
         violation(
           name,
-          `config-зависимость есть в ${context.lock.path}, в ${PnpmWorkspace.FILE} нет`,
+          `config dependency present in ${context.lock.path}, absent in ${PnpmWorkspace.FILE}`,
           context.lock.path,
           entry.line,
         );

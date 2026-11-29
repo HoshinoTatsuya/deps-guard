@@ -7,7 +7,7 @@ import { PackageKey } from './package-key';
 import { ParsePnpmLock } from './parse-pnpm-lock';
 
 describe('ParsePnpmLock', () => {
-  it('настоящий lock pnpm 12: оба документа, источники, прямые зависимости и ссылки', () => {
+  it('a real pnpm 12 lock: both documents, sources, direct dependencies and links', () => {
     const text = readFileSync(join(TempDir.FIXTURES, 'pnpm-project', 'head', 'pnpm-lock.yaml'), 'utf8');
     const lock = ParsePnpmLock.parse(text, 'pnpm-lock.yaml');
     const byId = new Map(lock.packages.map((pkg) => [`${pkg.name}@${pkg.version}`, pkg]));
@@ -55,13 +55,13 @@ describe('ParsePnpmLock', () => {
         target: 'semver@7.8.6',
       },
     });
-    // 14 бинарных сборок pnpm + сам pnpm (документ окружения) + 5 пакетов проекта.
+    // 14 binary builds of pnpm + pnpm itself (the environment document) + 5 project packages.
     expect(lock.packages.length).toBe(20);
     const line = byId.get('semver@7.8.6')?.line as number;
     expect(text.split('\n')[line - 1]).toBe('  semver@7.8.6:');
   });
 
-  it('lockfile v6: ключи с «/», requiresBuild, git/tarball, link и зависимости в корне', () => {
+  it('lockfile v6: keys with "/", requiresBuild, git/tarball, link and dependencies in the root', () => {
     const text = [
       "lockfileVersion: '6.0'",
       'dependencies:',
@@ -93,7 +93,7 @@ describe('ParsePnpmLock', () => {
     expect(lock.packages[3]?.source.url).toBe('../outside');
   });
 
-  it('overrides, excludeLinksFromLockfile, config-зависимости, висячие ссылки, абсолютная ссылка', () => {
+  it('overrides, excludeLinksFromLockfile, config dependencies, dangling references, an absolute link', () => {
     const text = [
       '---',
       "lockfileVersion: '9.0'",
@@ -167,20 +167,20 @@ describe('ParsePnpmLock', () => {
       3,
     ],
     [
-      'requiresBuild строкой (v6)',
+      'requiresBuild as a string (v6)',
       "lockfileVersion: '6.0'\npackages:\n  /a@1.0.0:\n    resolution: {integrity: sha512-a}\n    requiresBuild: 'true'\n",
       5,
     ],
     [
-      'версия прямой зависимости не строкой',
+      'the version of a direct dependency not as a string',
       "lockfileVersion: '9.0'\nimporters:\n  .:\n    dependencies:\n      a:\n        specifier: 1.0.0\n        version: true\n",
       5,
     ],
-  ])('%s — отказ: менеджеры читают такое по-разному', (_name, text, line) => {
+  ])('%s is refused: managers read this differently', (_name, text, line) => {
     expect(() => ParsePnpmLock.parse(text, 'pnpm-lock.yaml')).toThrow(expect.objectContaining({ line }));
   });
 
-  it('LINK: в версии прямой зависимости — ссылка, а не висячая', () => {
+  it('LINK: in the version of a direct dependency is a link, not dangling', () => {
     const lock = ParsePnpmLock.parse(
       "lockfileVersion: '9.0'\nimporters:\n  .:\n    dependencies:\n      l:\n        specifier: LINK:../l\n        version: LINK:../l\n",
       'pnpm-lock.yaml',
@@ -191,52 +191,55 @@ describe('ParsePnpmLock', () => {
     ]);
   });
 
-  it('lockfile без settings — ссылки в importers пишутся', () => {
+  it('a lockfile without settings: links are written into importers', () => {
     const lock = ParsePnpmLock.parse("lockfileVersion: '9.0'\nimporters:\n  .: {}\n", 'pnpm-lock.yaml');
     expect([lock.linksOmitted, lock.dangling, { ...lock.overrides }]).toEqual([false, [], {}]);
   });
 
-  it.each(['6.0', '6.1', '9.0', '9.10'])('lockfileVersion %s — разбирается', (version) => {
+  it.each(['6.0', '6.1', '9.0', '9.10'])('lockfileVersion %s is parsed', (version) => {
     expect(ParsePnpmLock.parse(`lockfileVersion: '${version}'\n`, 'pnpm-lock.yaml').kind).toBe('pnpm');
   });
 
   it.each(['5.4', '19.0', '9.0.1', '9.', '9', 'v9.0', '9.0x', '10.0'])(
-    'lockfileVersion %s — отказ со строкой ключа',
+    'lockfileVersion %s is refused with the key line',
     (version) => {
       expect(() => ParsePnpmLock.parse(`a: b\nlockfileVersion: '${version}'\n`, 'pnpm-lock.yaml')).toThrow(
         expect.objectContaining({
           line: 2,
-          message: expect.stringContaining(`«${version}» не поддерживается`),
+          message: expect.stringContaining(`"${version}" is not supported`),
         }),
       );
     },
   );
 
-  it('ошибка YAML — путь и строка один раз, без «строка N» в причине', () => {
+  it('a YAML error: the path and the line once, without "line N" in the reason', () => {
     expect(() =>
       ParsePnpmLock.parse("lockfileVersion: '9.0'\npackages:\n  a@1: &x {}\n", 'pnpm-lock.yaml'),
-    ).toThrow(expect.objectContaining({ line: 3, message: expect.not.stringMatching(/строка/) }));
+    ).toThrow(expect.objectContaining({ line: 3, message: expect.not.stringMatching(/line \d/) }));
   });
 
   it.each([
-    ['overrides не строки', "lockfileVersion: '9.0'\noverrides:\n  a: {b: 1}\n"],
+    ['overrides that are not strings', "lockfileVersion: '9.0'\noverrides:\n  a: {b: 1}\n"],
     [
-      'configDependencies без specifier',
+      'configDependencies without specifier',
       "lockfileVersion: '9.0'\nimporters:\n  .:\n    configDependencies:\n      a: {version: 1.0.0}\n",
     ],
-    ['неподдерживаемая версия', "lockfileVersion: '5.4'\n"],
-    ['нет lockfileVersion', 'packages: {}\n'],
-    ['битый YAML', "lockfileVersion: '9.0'\npackages:\n  a@1: &x {}\n"],
-    ['запись без имени', "lockfileVersion: '9.0'\npackages:\n  '@@':\n    resolution: {integrity: x}\n"],
+    ['an unsupported version', "lockfileVersion: '5.4'\n"],
+    ['no lockfileVersion', 'packages: {}\n'],
+    ['broken YAML', "lockfileVersion: '9.0'\npackages:\n  a@1: &x {}\n"],
     [
-      'importer без specifier',
+      'an entry without a name',
+      "lockfileVersion: '9.0'\npackages:\n  '@@':\n    resolution: {integrity: x}\n",
+    ],
+    [
+      'an importer without specifier',
       "lockfileVersion: '9.0'\nimporters:\n  .:\n    dependencies:\n      a: {version: 1.0.0}\n",
     ],
   ])('%s — InputUnreadableError', (_name, text) => {
     expect(() => ParsePnpmLock.parse(text, 'pnpm-lock.yaml')).toThrow(InputUnreadableError);
   });
 
-  it('настоящий lock pnpm 12.21.0: пакеты packageManagerDependencies (pnpm и его сборки) помечены, дерево проекта — нет', () => {
+  it('a real pnpm 12.21.0 lock: packageManagerDependencies packages (pnpm and its builds) are marked, the project tree is not', () => {
     const text = readFileSync(join(TempDir.FIXTURES, 'latest', 'pnpm-12.21.0', 'pnpm-lock.yaml'), 'utf8');
     const lock = ParsePnpmLock.parse(text, 'pnpm-lock.yaml');
     const marked = lock.packages.filter((pkg) => pkg.packageManager === true).map((pkg) => pkg.name);
@@ -263,7 +266,7 @@ describe('ParsePnpmLock', () => {
     ]);
   });
 
-  it('пакет, до которого доходит и config-зависимость, и тот же пакет в дереве проекта — не помечены', () => {
+  it('a package reached both by a config dependency and the same package in the project tree are not marked', () => {
     const text = [
       '---',
       "lockfileVersion: '9.0'",
@@ -316,7 +319,7 @@ describe('ParsePnpmLock', () => {
     ]);
   });
 
-  it('PackageKey: scope, адрес в версии, суффикс peer', () => {
+  it('PackageKey: scope, a URL in the version, a peer suffix', () => {
     expect(PackageKey.split('@babel/core@7.29.13')).toEqual({ name: '@babel/core', version: '7.29.13' });
     expect(PackageKey.split('x@https://h/@y/x.tgz')).toEqual({ name: 'x', version: 'https://h/@y/x.tgz' });
     expect(PackageKey.split('/ts-jest@29.1.0(jest@29.0.0)')).toEqual({ name: 'ts-jest', version: '29.1.0' });

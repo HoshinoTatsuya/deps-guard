@@ -5,19 +5,19 @@ import { valueText } from '../value-text';
 import { AllowEntries } from './allow-entries';
 
 /**
- * Правило 5. Версия из реестра опубликована не позже чем `freshness.minAgeDays`
- * (по умолчанию 7) дней назад: вредоносную версию обычно снимают с реестра за
- * часы-дни, и порог не даёт ей доехать до CI. Дата — из метаданных (кэш в
- * репозитории или переданные вызывающим). Нет даты — «не проверено», не
- * зелёный. Дата в будущем — нарушение: кэшу нельзя доверять.
+ * Rule 5. A registry version was published no later than `freshness.minAgeDays`
+ * (7 by default) days ago: a malicious version is usually removed from the registry within
+ * hours to days, and the threshold does not let it reach CI. The date comes from the metadata (a cache in
+ * the repository or passed by the caller). No date means "not verified", not
+ * green. A date in the future is a violation: the cache cannot be trusted.
  *
- * Допуск — `имя@версия` с причиной; когда версия «созрела», допуск больше не
- * нужен — вердикт `matured`, предупреждение без смены кода выхода (версия
- * созревает сама, без коммита; красный цвет на законном состоянии отключили бы).
- * Допуск версии, которой нет в lock-файле, — «устарело». У версии без даты
- * допуск не устаревает: созрела ли она, неизвестно.
- * git-, file- и прочие не-реестровые пакеты даты публикации не имеют — их
- * судит правило источников.
+ * The allowance is `name@version` with a reason; once the version has "matured", the allowance is no longer
+ * needed: the `matured` verdict, a warning without changing the exit code (the version
+ * matures by itself, without a commit; a red colour on a legitimate state would be turned off).
+ * An allowance for a version that is not in the lockfile is "stale". For a version without a date
+ * the allowance does not become stale: whether it matured is unknown.
+ * git, file and other non-registry packages have no publish date: they are
+ * judged by the source rule.
  */
 export class FreshnessRule {
   public static readonly id = 'freshness' as const;
@@ -34,7 +34,7 @@ export class FreshnessRule {
     const unknown: string[] = [];
     const fresh = new Set<string>();
     const matured = new Set<string>();
-    // Допуск версии без даты не «устарел»: проверить его нечем, это «не проверено», а не «удалите».
+    // An allowance for a version without a date is not "stale": there is nothing to check it with, it is "not verified", not "remove".
     const undated = new Set<string>();
     const seen = new Set<string>();
     for (const pkg of context.lock.packages) {
@@ -48,7 +48,7 @@ export class FreshnessRule {
       const published = typeof stamp === 'string' ? Date.parse(stamp) : Number.NaN;
       if (typeof stamp !== 'string' || Number.isNaN(published)) {
         undated.add(id);
-        unknown.push(stamp === undefined ? id : `${id} (дата «${valueText(stamp)}» не разобрана)`);
+        unknown.push(stamp === undefined ? id : `${id} (date "${valueText(stamp)}" not parsed)`);
         continue;
       }
       const place = {
@@ -61,7 +61,7 @@ export class FreshnessRule {
           rule: 'freshness',
           verdict: 'violation',
           ...place,
-          reason: `дата публикации ${stamp} в будущем: метаданным нельзя доверять`,
+          reason: `publish date ${stamp} is in the future: the metadata cannot be trusted`,
         });
         continue;
       }
@@ -76,7 +76,7 @@ export class FreshnessRule {
           rule: 'freshness',
           verdict: 'violation',
           ...place,
-          reason: `опубликована ${Math.max(0, ageDays).toFixed(1)} дн. назад — моложе порога ${minAge} дн.`,
+          reason: `published ${Math.max(0, ageDays).toFixed(1)} days ago, younger than the threshold of ${minAge} days`,
         });
       }
     }
@@ -85,8 +85,8 @@ export class FreshnessRule {
         rule: 'freshness',
         verdict: 'unverified',
         path: section?.metadataFile ?? context.configPath,
-        subject: `${unknown.length} версий`,
-        reason: `нет даты публикации в метаданных (freshness.metadataFile, deps-guard metadata): ${unknown.slice(0, 10).join(', ')}${unknown.length > 10 ? ` и ещё ${unknown.length - 10}` : ''}`,
+        subject: `${unknown.length} versions`,
+        reason: `no publish date in the metadata (freshness.metadataFile, deps-guard metadata): ${unknown.slice(0, 10).join(', ')}${unknown.length > 10 ? ` and ${unknown.length - 10} more` : ''}`,
       });
     }
     findings.push(
@@ -105,7 +105,7 @@ export class FreshnessRule {
           verdict: 'matured',
           path: context.configPath,
           subject: `freshness.allow["${id}"]`,
-          reason: `версия старше порога ${minAge} дн.: допуск больше не нужен — удалите запись`,
+          reason: `the version is older than the threshold of ${minAge} days: the allowance is no longer needed; remove the entry`,
         });
       }
     }

@@ -2,10 +2,10 @@ import { execFile } from 'node:child_process';
 import { join } from 'node:path';
 
 /**
- * Запуск собранного bin пакета (`pnpm test` собирает dist до спек) в
- * каталоге проекта. Асинхронно: спека с поддельным реестром в том же
- * процессе иначе заблокировала бы его цикл событий. Свой потолок — зависший
- * CLI падает тестом, а не держит прогон.
+ * Running the built bin of the package (`pnpm test` builds dist before the specs) in the
+ * project directory. Asynchronously: a spec with a fake registry in the same
+ * process would otherwise block its event loop. Its own ceiling: a hung
+ * CLI fails as a test instead of holding the run.
  */
 export class RunBin {
   public static readonly BIN = join(__dirname, '..', '..', 'bin', 'deps-guard.cjs');

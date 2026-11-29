@@ -1,13 +1,13 @@
 import type { RuleId } from './rule-id.type';
 import type { RuleStatus } from './rule-status.type';
 
-/** Итог одного правила в отчёте. */
+/** The result of one rule in the report. */
 export interface RuleSummary {
   readonly rule: RuleId;
   readonly title: string;
   readonly status: RuleStatus;
-  /** Сколько предметов правило рассмотрело (выборка не выродилась — видно по числу). */
+  /** How many subjects the rule examined (that the sample did not degenerate is visible by the number). */
   readonly checked: number;
-  /** Для `disabled` — причина из настройки. */
+  /** For `disabled`, the reason from the configuration. */
   readonly disabledReason?: string;
 }

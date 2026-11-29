@@ -17,20 +17,20 @@ import type { YamlObject } from '../types/yaml-object.type';
 import { AllowEntries } from './allow-entries';
 
 /**
- * Правило 1. Прямая зависимость, которой нет в базе (git-ревизия или файл
- * базовой линии), — только с записью-причиной в `newDependencies.allow`.
+ * Rule 1. A direct dependency that is not in the base (a git revision or a baseline
+ * file) is allowed only with a reason entry in `newDependencies.allow`.
  *
- * Зависимость — это настоящий пакет и его источник, а не ключ package.json
- * ({@link DependencyIdentity}): `npm:`-алиас под старым ключом
- * (`aa-lib: npm:bb-lib@1.0.0`) — новая зависимость `bb-lib`; смена источника
- * под старым ключом (адрес архива, git, путь) — новая зависимость
- * `aa-lib@<источник>`, и допуск пишется под этим предметом.
- * Config-зависимости pnpm (их код pnpm исполняет до установки) — тоже прямые.
+ * A dependency is the real package and its source, not a package.json key
+ * ({@link DependencyIdentity}): an `npm:` alias under an old key
+ * (`aa-lib: npm:bb-lib@1.0.0`) is a new dependency `bb-lib`; a change of the source
+ * under an old key (an archive URL, git, a path) is a new dependency
+ * `aa-lib@<source>`, and the allowance is written under that identity.
+ * pnpm config dependencies (pnpm runs their code before installation) are direct too.
  *
- * База — по всему репозиторию: перенос зависимости между пакетами workspace
- * (и переименование пакета) не вносит в репозиторий нового кода. Проекты базы
- * — проекты её lock-файла и каталоги по её шаблонам workspace, а не пути
- * текущих package.json. Допуск зависимости, удалённой отовсюду, — «устарело».
+ * The base covers the whole repository: moving a dependency between workspace packages
+ * (and renaming a package) brings no new code into the repository. The base projects
+ * are the projects of its lockfile and the directories by its workspace patterns, not the paths
+ * of the current package.json files. An allowance for a dependency removed everywhere is "stale".
  */
 export class NewDependencyRule {
   public static readonly id = 'new-dependency' as const;
@@ -55,7 +55,7 @@ export class NewDependencyRule {
           name: config.name,
           path: PnpmWorkspace.FILE,
           line: config.line,
-          what: `configDependencies: ${config.specifier.replace(/\+.*$/, '')} — код исполняется до установки`,
+          what: `configDependencies: ${config.specifier.replace(/\+.*$/, '')} — the code runs before installation`,
         });
       }
     }
@@ -81,7 +81,7 @@ export class NewDependencyRule {
         subject: 'newDependencies.baseline',
         reason:
           base === undefined
-            ? 'база не задана (newDependencies.baseline или --base): новые зависимости не проверены'
+            ? 'no base set (newDependencies.baseline or --base): new dependencies are not verified'
             : base.message,
       };
       return { findings: [...audit, notChecked], checked: 0 };
@@ -100,14 +100,14 @@ export class NewDependencyRule {
           path: dep.path,
           ...(dep.line === undefined ? {} : { line: dep.line }),
           subject: dep.name,
-          reason: `новая прямая зависимость (${dep.what}) без записи-причины в newDependencies.allow`,
+          reason: `new direct dependency (${dep.what}) without a reason entry in newDependencies.allow`,
         });
       }
     }
     return { findings: [...findings, ...audit], checked: current.length };
   }
 
-  /** Имена прямых зависимостей базы: `undefined` — база не задана; Error — не прочитана. */
+  /** Names of the direct dependencies of the base: `undefined` means no base set; Error means not read. */
   private static baseNames(context: RuleContext): Set<string> | Error | undefined {
     const baseline = context.config.newDependencies?.baseline;
     const ref = context.baseRef ?? (baseline && 'gitRef' in baseline ? baseline.gitRef : undefined);
@@ -131,7 +131,7 @@ export class NewDependencyRule {
           importers.add(importer);
         }
       } catch (error) {
-        // Lock-файл базы, который не читается, базу не сужает: проекты берутся из шаблонов workspace.
+        // A base lockfile that cannot be read does not narrow the base: projects are taken from the workspace patterns.
         if (!(error instanceof InputUnreadableError)) {
           throw error;
         }
@@ -180,7 +180,7 @@ export class NewDependencyRule {
           names.add(entry.name);
         }
       } catch (error) {
-        // Непрочитанная настройка базы базу не расширяет: всё текущее судится как новое.
+        // An unread base setting does not widen the base: everything current is judged as new.
         if (!(error instanceof InputUnreadableError)) {
           throw error;
         }
@@ -190,9 +190,9 @@ export class NewDependencyRule {
   }
 
   /**
-   * Каталоги версий `.yarnrc.yml` базы (yarn 4.10+). Непрочитанная настройка
-   * базу не расширяет: `catalog:` базы остаётся неразрешённым предметом, и всё
-   * текущее судится как новое.
+   * `.yarnrc.yml` version catalogs of the base (yarn 4.10+). An unread setting
+   * does not widen the base: `catalog:` of the base stays an unresolved identity, and everything
+   * current is judged as new.
    */
   private static baseYarnrc(context: RuleContext, ref: string): YamlObject {
     const text = context.gitShow(ref, YarnrcYml.FILE);

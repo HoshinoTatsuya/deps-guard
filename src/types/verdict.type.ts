@@ -1,11 +1,11 @@
 /**
- * Вердикт находки:
- * - `violation` — нарушение правила;
- * - `stale` — запись допуска, которой больше ничего не соответствует;
- * - `unverified` — не проверено (нет данных); это НЕ зелёный результат;
- * - `broken` — не смог прочитать вход (lock-файл, настройку, базовую линию);
- * - `matured` — допуск свежести больше не нужен: версия созрела сама. Это
- *   предупреждение, а не нарушение (код выхода 0): иначе ветка без единого
- *   коммита краснела бы через `minAgeDays` дней на законном состоянии.
+ * The verdict of a finding:
+ * - `violation`: a rule violation;
+ * - `stale`: an allowance entry that nothing matches anymore;
+ * - `unverified`: not verified (no data); this is NOT a green result;
+ * - `broken`: an input could not be read (the lockfile, the configuration, the baseline);
+ * - `matured`: a freshness allowance is no longer needed, the version matured by itself. This is
+ *   a warning, not a violation (exit code 0): otherwise a branch without a single
+ *   commit would turn red after `minAgeDays` days on a legitimate state.
  */
 export type Verdict = 'violation' | 'stale' | 'unverified' | 'broken' | 'matured';

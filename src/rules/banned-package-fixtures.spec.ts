@@ -5,17 +5,17 @@ import { RunCheck } from '../check/run-check';
 import { TempDir } from '../testing/temp-dir';
 
 /**
- * Правило на настоящих lock-файлах: npm 12.2.2, pnpm 12.21.0, yarn 1.22.22 и
- * yarn 4.18.1 поставили одни и те же проекты из поддельного реестра
- * (`scripts/record-banned-package-fixtures.cjs`). Запрещённый пакет `old-orm`;
- * `allowed` — дерево, где он только объявлен необязательным peer (`maybe-orm`)
- * и не установлен.
+ * The rule on real lockfiles: npm 12.2.2, pnpm 12.21.0, yarn 1.22.22 and
+ * yarn 4.18.1 installed the same projects from a fake registry
+ * (`scripts/record-banned-package-fixtures.cjs`). The banned package is `old-orm`;
+ * `allowed` is a tree where it is only declared as an optional peer (`maybe-orm`)
+ * and not installed.
  */
-const REASON = 'заменён другой библиотекой, возврат запрещён решением проекта';
+const REASON = 'replaced by another library, going back is forbidden by a project decision';
 const MANAGERS = ['npm', 'pnpm', 'yarn1', 'berry'] as const;
 const LOCKS = { npm: 'package-lock.json', pnpm: 'pnpm-lock.yaml', yarn1: 'yarn.lock', berry: 'yarn.lock' };
 
-/** Ожидаемые цепочки по случаю; `null` — менеджер пакет не ставит (yarn не ставит peer сам). */
+/** Expected chains by case; `null` means the manager does not install the package (yarn does not install a peer itself). */
 const CASES: Record<string, { chain: string | null; yarnChain?: string | null }> = {
   allowed: { chain: null },
   direct: { chain: 'package.json dependencies.old-orm: old-orm@1.0.0' },
@@ -37,7 +37,7 @@ const check = (manager: (typeof MANAGERS)[number], name: string) =>
     env: {},
   });
 
-describe('banned-package на lock-файлах настоящих менеджеров', () => {
+describe('banned-package on lockfiles of real managers', () => {
   const table = MANAGERS.flatMap((manager) =>
     Object.entries(CASES).map(([name, expected]) => {
       const yarn = manager === 'yarn1' || manager === 'berry';
@@ -59,17 +59,17 @@ describe('banned-package на lock-файлах настоящих менедж�
               'violation',
               LOCKS[manager],
               'old-orm@1.0.0',
-              `запрещённый пакет в дереве (${REASON}); цепочки: ${chain}`,
+              `banned package in the tree (${REASON}); chains: ${chain}`,
             ],
           ],
     );
     expect(summary?.status).toBe(chain === null ? 'passed' : 'failed');
-    // Выборка не выродилась: правило рассмотрело пакеты дерева, а не пустой список.
+    // The sample did not degenerate: the rule examined the tree packages, not an empty list.
     expect(summary?.checked).toBeGreaterThan(0);
   });
 
   it.each(['npm', 'pnpm', 'berry'] as const)(
-    '%s/allowed: запрещённый пакет в lock-файле упомянут peer-объявлением (иначе случай ничего не доказывает)',
+    '%s/allowed: the banned package is mentioned in the lockfile by a peer declaration (otherwise the case proves nothing)',
     (manager) => {
       const text = readFileSync(
         join(TempDir.FIXTURES, 'banned-package', manager, 'allowed', LOCKS[manager]),

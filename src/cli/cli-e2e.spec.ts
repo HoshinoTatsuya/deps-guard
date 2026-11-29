@@ -14,12 +14,12 @@ interface SarifLog {
 }
 
 /**
- * Сквозной прогон собранного CLI во временном git-репозитории с настоящими
- * lock-файлами pnpm 12: база — коммит с двумя зависимостями, рабочее дерево —
- * проект с новыми (реестровая с плавающим диапазоном, два локальных каталога,
- * один — с postinstall).
+ * An end-to-end run of the built CLI in a temporary git repository with real
+ * pnpm 12 lockfiles: the base is a commit with two dependencies, the working tree is
+ * a project with new ones (a registry one with a floating range, two local directories,
+ * one with postinstall).
  */
-describe('deps-guard check — сквозной прогон в git-репозитории', () => {
+describe('deps-guard check: an end-to-end run in a git repository', () => {
   let dir: string;
   let base: string;
 
@@ -27,7 +27,7 @@ describe('deps-guard check — сквозной прогон в git-репози
     dir = TempDir.create();
     GitRepo.init(dir);
     TempDir.copyFixture('pnpm-project/base', dir);
-    base = GitRepo.commitAll(dir, 'база: debug и ms');
+    base = GitRepo.commitAll(dir, 'base: debug and ms');
     TempDir.copyFixture('pnpm-project/head', dir);
     const config = GreenProject.config();
     TempDir.write(dir, {
@@ -57,7 +57,7 @@ describe('deps-guard check — сквозной прогон в git-репози
   const check = (...extra: string[]) =>
     RunBin.run(dir, ['check', '--base', base, '--now', GreenProject.NOW.toISOString(), ...extra]);
 
-  it('нарушения: код 1, SARIF с ровно ожидаемыми находками, текст в журнал', async () => {
+  it('violations: code 1, SARIF with exactly the expected findings, text to the log', async () => {
     const result = await check('--format', 'sarif', '--out', 'deps-guard.sarif');
     expect(result.stderr).toBe('');
     expect(result.code).toBe(1);
@@ -76,11 +76,11 @@ describe('deps-guard check — сквозной прогон в git-репози
     );
     expect(found).toHaveLength(5);
     expect(result.stdout).toContain(
-      'Итог: нарушений 5, устарело 0, не проверено 0, не прочитано 0, созрело допусков 0 (удалите их, код не меняют) → код 1',
+      'Total: violations 5, stale 0, not verified 0, not read 0, matured allowances 0 (remove them, they do not change the code) → code 1',
     );
   });
 
-  it('исправленный проект — код 0; JUnit без failure и error', async () => {
+  it('a fixed project gives code 0; JUnit without failure and error', async () => {
     const config = JSON.parse(readFileSync(join(dir, 'deps-guard.json'), 'utf8')) as Record<
       string,
       Record<string, unknown>
@@ -106,7 +106,7 @@ describe('deps-guard check — сквозной прогон в git-репози
     expect(result.stdout).not.toMatch(/<failure|<error/);
   });
 
-  it('нет даты публикации — код 2 (не проверено), а не 0', async () => {
+  it('no publish date gives code 2 (not verified), not 0', async () => {
     const metadata = JSON.parse(readFileSync(join(dir, 'deps-guard.metadata.json'), 'utf8')) as Record<
       string,
       object
@@ -137,7 +137,7 @@ describe('deps-guard check — сквозной прогон в git-репози
     ]);
   });
 
-  it('package.json разошёлся с lock-файлом — нарушение lock-mismatch', async () => {
+  it('package.json diverged from the lockfile: a lock-mismatch violation', async () => {
     const manifest = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as {
       dependencies: Record<string, string>;
     };
@@ -150,17 +150,17 @@ describe('deps-guard check — сквозной прогон в git-репози
     ]);
   });
 
-  it('неверный вызов и неизвестная база — код 2 с причиной', async () => {
+  it('an invalid invocation and an unknown base give code 2 with a reason', async () => {
     expect((await RunBin.run(dir, ['check', '--format', 'xml'])).code).toBe(2);
-    expect((await RunBin.run(dir, ['nope'])).stderr).toContain('неизвестная команда');
-    const unknownBase = await RunBin.run(dir, ['check', '--base', 'нет-такой-ветки', '--format', 'json']);
+    expect((await RunBin.run(dir, ['nope'])).stderr).toContain('unknown command');
+    const unknownBase = await RunBin.run(dir, ['check', '--base', 'no-such-branch', '--format', 'json']);
     const report = JSON.parse(unknownBase.stdout) as { findings: Array<{ rule: string; verdict: string }> };
     expect(report.findings).toContainEqual(
       expect.objectContaining({ rule: 'new-dependency', verdict: 'broken' }),
     );
   });
 
-  it('baseline пишет прямые зависимости; metadata выгружает из реестра и сливает с кэшем', async () => {
+  it('baseline writes direct dependencies; metadata downloads from the registry and merges with the cache', async () => {
     const baseline = await RunBin.run(dir, ['baseline', '--out', 'base.json']);
     expect(baseline.code).toBe(0);
     expect(JSON.parse(readFileSync(join(dir, 'base.json'), 'utf8'))).toEqual({
@@ -185,13 +185,13 @@ describe('deps-guard check — сквозной прогон в git-репози
         { DEPS_GUARD_REGISTRY_AUTH: 'Bearer spec-only' },
       );
       expect(fetched.code).toBe(2);
-      expect(fetched.stderr).toContain('debug: реестр ответил 404');
+      expect(fetched.stderr).toContain('debug: registry answered 404');
       const cache = JSON.parse(readFileSync(join(dir, 'meta.json'), 'utf8')) as Record<string, unknown>;
       expect(Object.keys(cache)).toEqual(['kept', 'ms']);
       expect(registry.requests.every((request) => request.headers.authorization === 'Bearer spec-only')).toBe(
         true,
       );
-      // Абсолютный --out — как есть, а не под корнем (прежде join склеивал его с корнем).
+      // An absolute --out as is, not under the root (join used to glue it to the root).
       const elsewhere = TempDir.create();
       try {
         const absolute = await RunBin.run(dir, [
@@ -203,7 +203,7 @@ describe('deps-guard check — сквозной прогон в git-репози
           '--timeout-ms',
           '2000',
         ]);
-        expect(absolute.stdout).toContain('записано');
+        expect(absolute.stdout).toContain('written');
         expect(Object.keys(JSON.parse(readFileSync(join(elsewhere, 'meta.json'), 'utf8')))).toEqual(['ms']);
       } finally {
         TempDir.remove(elsewhere);

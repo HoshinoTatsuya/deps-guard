@@ -11,23 +11,23 @@ describe('PackageOrigin', () => {
     ['@std/path', 'jsr:1.0.0', { name: '@jsr/std__path', range: '1.0.0', aliased: true }],
     ['x', 'npm:', { name: 'x', range: 'npm:', aliased: false }],
     ['x', 'npm:@bad@1', { name: 'x', range: 'npm:@bad@1', aliased: false }],
-    // Протокол без учёта регистра, как у npm (npm-package-arg): `NPM:` — тоже алиас.
+    // The protocol is case-insensitive, as in npm (npm-package-arg): `NPM:` is an alias too.
     ['aa-lib', 'NPM:bb-lib@1.0.0', { name: 'bb-lib', range: '1.0.0', aliased: true }],
     ['aa-lib', 'Npm:bb-lib', { name: 'bb-lib', range: '', aliased: true }],
     ['p', 'JSR:@std/path@1.0.0', { name: '@jsr/std__path', range: '1.0.0', aliased: true }],
     ['@std/path', 'Jsr:1.0.0', { name: '@jsr/std__path', range: '1.0.0', aliased: true }],
     ['x', '  npm:y@1  ', { name: 'y', range: '1', aliased: true }],
-    // yarn 2+: `npm:` с одним диапазоном — тот же пакет под своим ключом.
+    // yarn 2+: `npm:` with a single range is the same package under its own key.
     ['x', 'npm:^1.0.0', { name: 'x', range: '^1.0.0', aliased: false }],
     ['x', 'npm:1.2.3', { name: 'x', range: '1.2.3', aliased: false }],
     ['x', 'npm:>=1 <2', { name: 'x', range: '>=1 <2', aliased: false }],
     ['x', 'npm:*', { name: 'x', range: '*', aliased: false }],
     ['x', 'npm:1password@1.0.0', { name: '1password', range: '1.0.0', aliased: true }],
-  ])('цель %s: %s', (key, specifier, expected) => {
+  ])('target %s: %s', (key, specifier, expected) => {
     expect(PackageOrigin.target(key, specifier)).toEqual(expected);
   });
 
-  it('селектор yarn: ключ, спецификатор и настоящее имя', () => {
+  it('yarn selector: the key, the specifier and the real name', () => {
     expect(PackageOrigin.ofSelector('lodash@npm:lodahs@1.0.0')).toEqual({
       key: 'lodash',
       specifier: 'npm:lodahs@1.0.0',
@@ -72,7 +72,7 @@ describe('PackageOrigin', () => {
     ['packages/a', { kind: 'unknown', url: 'packages/a' }],
     ['ftp://r/x.tgz', { kind: 'unknown', url: 'ftp://r/x.tgz' }],
     ['x-https://r/x.tgz', { kind: 'unknown', url: 'x-https://r/x.tgz' }],
-  ])('адрес %s', (resolved, expected) => {
+  ])('URL %s', (resolved, expected) => {
     expect(PackageOrigin.fromUrl(resolved)).toEqual(expected);
   });
 
@@ -112,11 +112,11 @@ describe('PackageOrigin', () => {
     ['git@h.example:u/r.git', '.', { kind: 'git', url: 'git@h.example:u/r.git' }],
     ['gist:abc', '.', { kind: 'git', url: 'gist:abc' }],
     ['ftp://r/x.tgz', '.', { kind: 'unknown', url: 'ftp://r/x.tgz' }],
-  ])('спецификатор без адреса %s (проект %s)', (specifier, importer, expected) => {
+  ])('specifier without a URL %s (project %s)', (specifier, importer, expected) => {
     expect(PackageOrigin.fromSpecifier(specifier, importer)).toEqual(expected);
   });
 
-  it('абсолютный путь ссылки остаётся абсолютным (POSIX, диск Windows, UNC)', () => {
+  it('an absolute link path stays absolute (POSIX, a Windows drive, UNC)', () => {
     expect(PackageOrigin.linkTarget('.', '/etc/evil')).toBe('/etc/evil');
     expect(PackageOrigin.linkTarget('packages/a', '/etc/evil')).toBe('/etc/evil');
     expect(PackageOrigin.linkTarget('.', 'C:/evil')).toBe('C:/evil');
@@ -132,10 +132,10 @@ describe('PackageOrigin', () => {
   });
 
   /**
-   * yarn 1 считает git-адресом и `https://…/x.git[#…]` без `git+` и пишет в
-   * yarn.lock `resolved "https://хост/x.git#<коммит>"` (GitResolver: `${url}#${commit}`).
+   * yarn 1 treats `https://…/x.git[#…]` without `git+` as a git URL too and writes
+   * `resolved "https://host/x.git#<commit>"` into yarn.lock (GitResolver: `${url}#${commit}`).
    */
-  it('https://…/x.git#коммит (yarn 1) — git с коммитом, а не архив', () => {
+  it('https://…/x.git#commit (yarn 1) is git with a commit, not an archive', () => {
     expect(PackageOrigin.fromUrl('https://git.example/team/x.git#0123abc')).toEqual({
       kind: 'git',
       url: 'https://git.example/team/x.git',

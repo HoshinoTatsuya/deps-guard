@@ -4,47 +4,47 @@ import type { LockedConfigDependency } from './locked-config-dependency.type';
 import type { LockedDirect } from './locked-direct.type';
 import type { LockedPackage } from './locked-package.type';
 
-/** Разобранный lock-файл в общем для pnpm, npm и yarn виде. */
+/** A parsed lockfile in a form shared by pnpm, npm and yarn. */
 export interface Lockfile {
   /** `yarn` — yarn 1 (classic), `yarn-berry` — yarn 2+. */
   readonly kind: 'pnpm' | 'npm' | 'yarn' | 'yarn-berry';
-  /** Путь относительно корня проекта. */
+  /** The path relative to the project root. */
   readonly path: string;
   readonly packages: readonly LockedPackage[];
   /**
-   * Прямые зависимости по проектам (`.` — корень, иначе каталог workspace).
-   * `undefined` — формат не хранит прямые зависимости (yarn v1): сверка идёт
-   * по ключам записей `имя@спецификатор`.
+   * Direct dependencies by project (`.` is the root, otherwise a workspace directory).
+   * `undefined` means the format does not store direct dependencies (yarn v1): the comparison goes
+   * by the `name@specifier` entry keys.
    */
   readonly importers?: Readonly<Record<string, Readonly<Record<string, LockedDirect>>>>;
-  /** yarn v1 и berry: множество ключей `имя@спецификатор` (у berry — без привязки `::locator=`). */
+  /** yarn v1 and berry: the set of `name@specifier` keys (for berry without the `::locator=` binding). */
   readonly selectors?: ReadonlySet<string>;
-  /** pnpm: `overrides` lock-файла (селектор → спецификатор): подменённые спецификаторы прямых зависимостей. */
+  /** pnpm: the lockfile `overrides` (selector → specifier): overridden specifiers of direct dependencies. */
   readonly overrides?: Readonly<Record<string, string>>;
-  /** pnpm `excludeLinksFromLockfile: true`: зависимости `link:` в importers не пишутся. */
+  /** pnpm `excludeLinksFromLockfile: true`: `link:` dependencies are not written into importers. */
   readonly linksOmitted?: boolean;
   /**
-   * pnpm 9.5+: диапазоны каталогов версий, по которым решено дерево
-   * (`catalogs.<каталог>.<пакет>.specifier`; каталог по умолчанию — `default`).
-   * `undefined` — раздела нет (каталогами проект не пользуется).
+   * pnpm 9.5+: the version catalog ranges the tree was resolved by
+   * (`catalogs.<catalog>.<package>.specifier`; the default catalog is `default`).
+   * `undefined` means no section (the project does not use catalogs).
    */
   readonly catalogs?: Readonly<Record<string, Readonly<Record<string, LockedCatalogEntry>>>>;
-  /** pnpm: config-зависимости (документ окружения), имя → запись. */
+  /** pnpm: config dependencies (the environment document), name → entry. */
   readonly configDependencies?: Readonly<Record<string, LockedConfigDependency>>;
   /**
-   * yarn berry: прямые зависимости проекта записаны одним списком, без деления
-   * на dependencies/devDependencies — поле при сверке не сравнивается.
+   * yarn berry: the direct dependencies of a project are written as one list, without splitting
+   * into dependencies/devDependencies: the field is not compared during the check.
    */
   readonly directFieldsMerged?: boolean;
   /**
-   * yarn berry: `__metadata.version` — формат файла. По нему видно поколение
-   * yarn, который ставит проект: формат 9+ пишет yarn 4.14+ (скрипты
-   * зависимостей по умолчанию запрещены), а старший формат младший yarn в CI
-   * не примет (`--immutable` откажет: он переписал бы версию формата).
+   * yarn berry: `__metadata.version` is the file format. It shows the generation of the
+   * yarn that installs the project: format 9+ is written by yarn 4.14+ (the scripts of
+   * dependencies are forbidden by default), and an older yarn in CI will not accept a newer format
+   * (`--immutable` refuses: it would rewrite the format version).
    */
   readonly berryFormat?: number;
-  /** yarn berry: `__metadata.cacheKey` — префикс, с которым checksum сверяется. */
+  /** yarn berry: `__metadata.cacheKey`, the prefix the checksum is verified with. */
   readonly cacheKey?: string;
-  /** Прямые зависимости, которые ссылаются на пакет, которого в lock-файле нет. */
+  /** Direct dependencies that refer to a package the lockfile does not have. */
   readonly dangling?: readonly DanglingReference[];
 }

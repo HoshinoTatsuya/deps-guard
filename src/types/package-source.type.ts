@@ -1,11 +1,11 @@
 /**
- * Откуда менеджер пакетов берёт пакет:
- * - `registry-default` — реестр установки (в lock-файле нет адреса);
- * - `tarball` — архив по адресу http(s);
- * - `git`, `file` (локальный архив), `directory`, `link` — не из реестра;
- * - `bundled` — внутри архива другого пакета (npm `bundleDependencies`):
- *   своего адреса и integrity нет, их покрывает integrity родителя;
- * - `unknown` — форма записи не распознана (это нарушение, а не пропуск).
+ * Where the package manager takes a package from:
+ * - `registry-default`: the install registry (the lockfile has no URL);
+ * - `tarball`: an archive by an http(s) URL;
+ * - `git`, `file` (a local archive), `directory`, `link`: not from a registry;
+ * - `bundled`: inside the archive of another package (npm `bundleDependencies`):
+ *   it has no URL and integrity of its own, the parent's integrity covers them;
+ * - `unknown`: the entry form was not recognised (that is a violation, not a skip).
  */
 export interface PackageSource {
   readonly kind:
@@ -18,6 +18,6 @@ export interface PackageSource {
     | 'bundled'
     | 'unknown';
   readonly url?: string;
-  /** Для git: закреплённый коммит. */
+  /** For git: the pinned commit. */
   readonly commit?: string;
 }

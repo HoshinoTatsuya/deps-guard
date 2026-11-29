@@ -10,14 +10,14 @@ import type { PackageMetadata } from '../types/package-metadata.type';
 import { RunCheck } from './run-check';
 
 /**
- * Обходы гейта, найденные повторным аудитом: соседние формы уже закрытых
- * классов (секции ini, табуляция, регистр протокола, смена источника под
- * старым ключом, скрытый каталог workspace), а также законные двойники,
- * на которых гейт не должен краснеть.
+ * Gate bypasses found by a repeated audit: neighbouring forms of already closed
+ * classes (ini sections, a tab, protocol case, a source change under an
+ * old key, a hidden workspace directory), and also legitimate twins
+ * on which the gate must not turn red.
  */
 const NOW = new Date('2026-11-16T00:00:00Z');
 const I = `sha512-${'A'.repeat(86)}==`;
-const REASON = 'проверено вручную: источник и назначение пакета известны';
+const REASON = 'checked by hand: the source and purpose of the package are known';
 const NPMJS = 'https://registry.npmjs.org/';
 const OLD: PackageMetadata = {
   time: { '1.0.0': '2020-01-01T00:00:00.000Z' },
@@ -35,7 +35,7 @@ const npmLock = (dependencies: Record<string, string>, packages: Record<string, 
     packages: { '': { name: 'root', dependencies }, ...packages },
   });
 
-describe('RunCheck: обходы гейта и законные двойники', () => {
+describe('RunCheck: gate bypasses and legitimate twins', () => {
   const dirs: string[] = [];
 
   afterEach(() => {
@@ -78,23 +78,23 @@ describe('RunCheck: обходы гейта и законные двойники
     floatingRanges: { fields: [] },
   };
 
-  describe('.npmrc и .yarnrc читаются так, как их читает менеджер', () => {
-    it('npm: ignore-scripts=true в секции [ci] npm не читает — не «чисто», а «не прочитано»', () => {
+  describe('.npmrc and .yarnrc are read the way the manager reads them', () => {
+    it('npm: npm does not read ignore-scripts=true in the [ci] section: not "clean" but "not read"', () => {
       const report = check(
         localDep({ '.npmrc': 'ignore-scripts=false\n[ci]\nignore-scripts=true\n' }),
         localConfig,
       );
-      expect(of(report, 'install-script')).toEqual(['broken|настройка скриптов|.npmrc']);
+      expect(of(report, 'install-script')).toEqual(['broken|script settings|.npmrc']);
       expect(report.findings.find((finding) => finding.rule === 'install-script')?.line).toBe(3);
       expect(ExitCodeOf.report(report)).toBe(2);
     });
 
-    it('npm: ignore-scripts=true на верхнем уровне — скрипты запрещены (двойник)', () => {
+    it('npm: ignore-scripts=true at the top level forbids scripts (a twin)', () => {
       const report = check(localDep({ '.npmrc': 'ignore-scripts=true\n[ci]\nother=1\n' }), localConfig);
       expect(of(report, 'install-script')).toEqual([]);
     });
 
-    it('yarn: вложенный «ci: ignore-scripts true» yarn настройкой не считает — «не прочитано»', () => {
+    it('yarn: a nested "ci: ignore-scripts true" is not a setting for yarn: "not read"', () => {
       const dir = project({
         'package.json': json({ name: 'root', private: true, dependencies: { dep: 'file:./dep' } }),
         'dep/package.json': POSTINSTALL,
@@ -105,11 +105,11 @@ describe('RunCheck: обходы гейта и законные двойники
         ...localConfig,
         sources: { ...localConfig.sources, allow: { 'dep@file:./dep': REASON } },
       });
-      expect(of(report, 'install-script')).toEqual(['broken|настройка скриптов|.yarnrc']);
+      expect(of(report, 'install-script')).toEqual(['broken|script settings|.yarnrc']);
       expect(ExitCodeOf.report(report)).toBe(2);
     });
 
-    it('реестр в секции .npmrc — правило источников «не прочитано» с путём и строкой', () => {
+    it('a registry in a .npmrc section: the source rule is "not read" with the path and line', () => {
       const report = check(
         localDep({ '.npmrc': `registry=${NPMJS}\n[x]\nregistry=https://evil.example/\n` }),
         localConfig,
@@ -121,7 +121,7 @@ describe('RunCheck: обходы гейта и законные двойники
       ).toEqual([['broken', '.npmrc', 3]]);
     });
 
-    it('значения токенов из .npmrc не попадают ни в находки, ни в один формат отчёта', () => {
+    it('token values from .npmrc get neither into findings nor into any report format', () => {
       const secret = 'npm_TOKENVALUE_9f8e7d6c5b4a';
       const report = check(
         localDep({
@@ -138,7 +138,7 @@ describe('RunCheck: обходы гейта и законные двойники
         }),
         localConfig,
       );
-      // Выборка не пустая: .npmrc прочитан, его реестр осуждён.
+      // The sample is not empty: .npmrc was read, its registry was judged.
       expect(of(report, 'source')).toEqual(['violation|registry|.npmrc']);
       for (const format of ['text', 'json', 'sarif', 'junit'] as const) {
         expect(RenderReport.render(format, report)).not.toContain(secret);
@@ -146,7 +146,7 @@ describe('RunCheck: обходы гейта и законные двойники
     });
   });
 
-  describe('табуляция в pnpm-workspace.yaml и lock-файле', () => {
+  describe('a tab in pnpm-workspace.yaml and the lockfile', () => {
     const pnpmProject = (workspace: string, lockHead = ''): string =>
       project({
         'package.json': json({ name: 'root', private: true, packageManager: 'pnpm@12.4.1' }),
@@ -155,9 +155,12 @@ describe('RunCheck: обходы гейта и законные двойники
       });
 
     it.each([
-      ['configDependencies после «:\\t» не прячется', 'configDependencies:\t{bb-lib: 1.0.0+sha512-AAAA}\n'],
-      ['явный ключ «? \\t"…"» не прочитан ключом с кавычками', '? \t"dangerouslyAllowAllBuilds"\n: true\n'],
-    ])('pnpm-workspace.yaml: %s — вход не прочитан', (_name, workspace) => {
+      ['configDependencies after ":\\t" does not hide', 'configDependencies:\t{bb-lib: 1.0.0+sha512-AAAA}\n'],
+      [
+        'the explicit key "? \\t"…"" is not read as a key with quotes',
+        '? \t"dangerouslyAllowAllBuilds"\n: true\n',
+      ],
+    ])('pnpm-workspace.yaml: %s, the input is not read', (_name, workspace) => {
       const report = check(pnpmProject(workspace), localConfig);
       expect(report.findings.map((finding) => [finding.rule, finding.verdict, finding.path])).toEqual([
         ['input', 'broken', 'pnpm-workspace.yaml'],
@@ -165,7 +168,7 @@ describe('RunCheck: обходы гейта и законные двойники
       expect(ExitCodeOf.report(report)).toBe(2);
     });
 
-    it('lock-файл: config-зависимость после «:\\t» — вход не прочитан', () => {
+    it('lockfile: a config dependency after ":\\t", the input is not read', () => {
       const report = check(
         pnpmProject(
           'packages: []\n',
@@ -179,7 +182,7 @@ describe('RunCheck: обходы гейта и законные двойники
     });
   });
 
-  it('NPM: в верхнем регистре — алиас: новая зависимость цели, хотя ключ старый', () => {
+  it('NPM: in uppercase is an alias: a new dependency of the target although the key is old', () => {
     const dir = project({
       'package.json': json({ name: 'root', private: true, dependencies: { 'aa-lib': 'NPM:bb-lib@1.0.0' } }),
       'package-lock.json': npmLock(
@@ -209,7 +212,7 @@ describe('RunCheck: обходы гейта и законные двойники
     expect(ExitCodeOf.report(report)).toBe(1);
   });
 
-  describe('проекты workspace yarn', () => {
+  describe('yarn workspace projects', () => {
     const yarnProject = (extra: Record<string, string>): string =>
       project({
         'package.json': json({ name: 'root', private: true, workspaces: ['.tools/*'] }),
@@ -225,12 +228,12 @@ describe('RunCheck: обходы гейта и законные двойники
       floatingRanges: { fields: [] },
     };
 
-    it('явный шаблон «.tools/*» заходит в скрытый каталог: зависимости проекта судятся', () => {
+    it('the explicit pattern ".tools/*" enters a hidden directory: the project dependencies are judged', () => {
       const report = check(yarnProject({}), config, { 'aa-lib': OLD });
       expect(of(report, 'new-dependency')).toEqual(['violation|aa-lib|.tools/a/package.json']);
     });
 
-    it('каталог-ссылка под шаблоном — вход не прочитан', () => {
+    it('a directory link under a pattern: the input is not read', () => {
       const dir = yarnProject({ 'outside/b/package.json': json({ name: 'b', version: '1.0.0' }) });
       symlinkSync(join(dir, 'outside', 'b'), join(dir, '.tools', 'b'));
       const report = check(dir, config, { 'aa-lib': OLD });
@@ -240,7 +243,7 @@ describe('RunCheck: обходы гейта и законные двойники
     });
   });
 
-  it('BOM в package.json и deps-guard.json — читается, как у npm; ssh:// и git@хост: — не «не разобран»', () => {
+  it('BOM in package.json and deps-guard.json is read as by npm; ssh:// and git@host: are not "not parsed"', () => {
     const sha = 'a'.repeat(40);
     const dependencies = {
       viaSsh: `git+ssh://git@g.example/u/r.git#${sha}`,
@@ -266,7 +269,7 @@ describe('RunCheck: обходы гейта и законные двойники
     ).toEqual([]);
   });
 
-  it('созревший допуск свежести — предупреждение «matured» и код 0, а не красный main без коммитов', () => {
+  it('a matured freshness allowance gives a "matured" warning and code 0, not a red main without commits', () => {
     const dir = project({
       'package.json': json({ name: 'root', private: true, dependencies: { 'aa-lib': '1.0.0' } }),
       'package-lock.json': npmLock(
@@ -288,8 +291,8 @@ describe('RunCheck: обходы гейта и законные двойники
     };
     const report = check(dir, config, { 'aa-lib': OLD });
     expect(of(report, 'freshness')).toEqual([
-      'stale|freshness.allow["gone@1.0.0"]|<параметр config>',
-      'matured|freshness.allow["aa-lib@1.0.0"]|<параметр config>',
+      'stale|freshness.allow["gone@1.0.0"]|<config parameter>',
+      'matured|freshness.allow["aa-lib@1.0.0"]|<config parameter>',
     ]);
     expect(ExitCodeOf.report(report)).toBe(1);
     const matured = check(
@@ -297,13 +300,13 @@ describe('RunCheck: обходы гейта и законные двойники
       { ...config, freshness: { allow: { 'aa-lib@1.0.0': REASON } } },
       { 'aa-lib': OLD },
     );
-    expect(of(matured, 'freshness')).toEqual(['matured|freshness.allow["aa-lib@1.0.0"]|<параметр config>']);
+    expect(of(matured, 'freshness')).toEqual(['matured|freshness.allow["aa-lib@1.0.0"]|<config parameter>']);
     expect(matured.rules.find((rule) => rule.rule === 'freshness')?.status).toBe('passed');
     expect(ExitCodeOf.report(matured)).toBe(0);
     const text = RenderReport.render('text', matured);
-    expect(text).toContain('созрело допусков 1');
+    expect(text).toContain('matured allowances 1');
     expect(text).toContain('[freshness/matured]');
-    expect(text).toContain(`опорное время: ${NOW.toISOString()}`);
+    expect(text).toContain(`reference time: ${NOW.toISOString()}`);
     expect(RenderReport.render('junit', matured)).toContain('<system-out>');
     expect(JSON.parse(RenderReport.render('sarif', matured)).runs[0].results[0]).toMatchObject({
       level: 'note',
@@ -317,7 +320,7 @@ describe('RunCheck: обходы гейта и законные двойники
     expect(of(fresh, 'freshness')).toEqual([]);
   });
 
-  it('YARN_* в окружении у проекта npm — без предупреждения (npm их не читает)', () => {
+  it('YARN_* in the environment of an npm project give no warning (npm does not read them)', () => {
     const dir = localDep({ '.npmrc': 'ignore-scripts=true\n' });
     expect(
       RunCheck.run({ root: dir, config: localConfig, now: NOW, env: { YARN_REGISTRY: 'x' } }).warnings,

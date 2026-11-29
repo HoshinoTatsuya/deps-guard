@@ -1,15 +1,15 @@
 import type { RuleId } from './rule-id.type';
 import type { Verdict } from './verdict.type';
 
-/** Находка правила: вердикт, путь (относительно корня проекта), предмет и причина. */
+/** A rule finding: verdict, path (relative to the project root), subject and reason. */
 export interface Finding {
   readonly rule: RuleId;
   readonly verdict: Verdict;
-  /** Файл, к которому относится находка, относительно корня проекта. */
+  /** The file the finding refers to, relative to the project root. */
   readonly path: string;
-  /** Строка в файле (с 1), если известна. */
+  /** The line in the file (from 1), if known. */
   readonly line?: number;
-  /** Предмет: пакет `имя@версия`, имя зависимости, ключ настройки. */
+  /** The subject: a package `name@version`, a dependency name, a configuration key. */
   readonly subject: string;
   readonly reason: string;
 }

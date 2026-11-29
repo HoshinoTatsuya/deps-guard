@@ -8,10 +8,10 @@ import { YamlSubset } from '../yaml/yaml-subset';
 import { YamlSubsetError } from '../yaml/yaml-subset.error';
 
 /**
- * `pnpm-workspace.yaml` корня: состав workspace (`packages`), решения о
- * install-скриптах, каталоги версий (`catalog`, `catalogs`), config-зависимости.
- * Нет файла — `undefined`; битый — {@link InputUnreadableError}: от него
- * зависит, какие проекты и решения проверяются.
+ * The root `pnpm-workspace.yaml`: the workspace composition (`packages`), decisions on
+ * install scripts, version catalogs (`catalog`, `catalogs`), config dependencies.
+ * No file gives `undefined`; a broken one gives {@link InputUnreadableError}: which projects and
+ * decisions are checked depends on it.
  */
 export class PnpmWorkspace {
   public static readonly FILE = 'pnpm-workspace.yaml';
@@ -33,12 +33,12 @@ export class PnpmWorkspace {
     }
     const value = document.value;
     if (value !== null && (typeof value !== 'object' || Array.isArray(value))) {
-      throw new InputUnreadableError(label, 'ожидалось отображение');
+      throw new InputUnreadableError(label, 'expected a mapping');
     }
     return document;
   }
 
-  /** Отображение настроек документа (пустой файл — пусто). */
+  /** The mapping of the document settings (an empty file is empty). */
   public static settings(document: YamlDocument | undefined): YamlObject {
     const value = document?.value;
     return typeof value === 'object' && value !== null && !Array.isArray(value) ? value : Object.create(null);

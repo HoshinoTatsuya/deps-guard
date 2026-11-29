@@ -15,28 +15,28 @@ import type { RuleOutcome } from '../types/rule-outcome.type';
 import { AllowEntries } from './allow-entries';
 
 /**
- * Правило 2. Пакет дерева с preinstall/install/postinstall (или binding.gyp)
- * обязан иметь решение: разрешён (`installScripts.allow`, allowBuilds: true,
- * onlyBuiltDependencies) или явно запрещён (allowBuilds: false,
- * ignored-/neverBuiltDependencies). Пакет без решения — нарушение. Решение
- * засчитывается, только если его читает менеджер этой версии
+ * Rule 2. A tree package with preinstall/install/postinstall (or binding.gyp)
+ * must have a decision: allowed (`installScripts.allow`, allowBuilds: true,
+ * onlyBuiltDependencies) or explicitly forbidden (allowBuilds: false,
+ * ignored-/neverBuiltDependencies). A package without a decision is a violation. A decision
+ * counts only if the manager of this version reads it
  * ({@link ReadBuildSettings}).
  *
- * Плюс сверка, что настройка менеджера ДЕЙСТВИТЕЛЬНО запрещает остальные:
- * pnpm 10+ запрещает по умолчанию, pnpm < 10 — только при onlyBuiltDependencies,
- * dangerouslyAllowAllBuilds — нарушение, незафиксированная версия pnpm —
- * нарушение (неизвестно, какое поведение у CI). npm и yarn списков не знают:
- * запрет остальных подтверждается `ignore-scripts` (npm — `.npmrc`, yarn —
- * `.yarnrc`) или записью `installScripts.othersBlockedBy`, иначе — «не проверено».
+ * Plus a check that the manager configuration REALLY forbids the others:
+ * pnpm 10+ forbids by default, pnpm < 10 only with onlyBuiltDependencies,
+ * dangerouslyAllowAllBuilds is a violation, an unpinned pnpm version is
+ * a violation (the CI behaviour is unknown). npm and yarn do not know lists:
+ * forbidding the others is confirmed by `ignore-scripts` (npm: `.npmrc`, yarn:
+ * `.yarnrc`) or by an `installScripts.othersBlockedBy` entry, otherwise "not verified".
  *
- * Признак скрипта: lock-файл (pnpm v6 `requiresBuild`, npm `hasInstallScript`),
- * затем метаданные реестра (`versions[v].hasInstallScript`), у локального
- * каталога — его package.json в репозитории (вместе с `prepare`: его менеджер
- * выполняет у каталога и git-зависимости). git-зависимость скрипт имеет
- * всегда: `prepare` собирает её при установке, а её package.json гейт не видит. Установленный node_modules
- * источником не служит: вердикт не зависит от того, ставили ли проект, а
- * скрипт пакета мог переписать собственный package.json. Нет данных — «не
- * проверено», не «чисто».
+ * The script flag: the lockfile (pnpm v6 `requiresBuild`, npm `hasInstallScript`),
+ * then the registry metadata (`versions[v].hasInstallScript`), for a local
+ * directory its package.json in the repository (together with `prepare`: the manager
+ * runs it for a directory and a git dependency). A git dependency always has a
+ * script: `prepare` builds it on install, and the gate does not see its package.json. The installed node_modules
+ * is not a source: the verdict does not depend on whether the project was installed, and
+ * a package script could rewrite its own package.json. No data means "not
+ * verified", not "clean".
  */
 export class InstallScriptRule {
   public static readonly id = 'install-script' as const;
@@ -64,7 +64,7 @@ export class InstallScriptRule {
               verdict: 'broken',
               path: error.path,
               ...(error.line === undefined ? {} : { line: error.line }),
-              subject: 'настройка скриптов',
+              subject: 'script settings',
               reason: error.message,
             },
           ],
@@ -76,14 +76,14 @@ export class InstallScriptRule {
     const allow = context.config.installScripts?.allow;
     const findings: Finding[] = [...InstallScriptRule.settingsFindings(context, settings, root.path)];
     const unread =
-      settings.unread.length > 0 ? `; не читаются этой версией: ${settings.unread.join('; ')}` : '';
+      settings.unread.length > 0 ? `; not read by this version: ${settings.unread.join('; ')}` : '';
     const unknown: string[] = [];
     const seen = new Set<string>();
     const workspace = InstallScriptRule.workspaceDirs(context, root.json);
     const berry = context.lock.kind === 'yarn-berry';
     for (const pkg of context.lock.packages) {
       const id = `${pkg.name}@${pkg.version}`;
-      // Пакет самоустановки pnpm: решения проекта к нему не применяются (см. LockedPackage.packageManager).
+      // The pnpm self-install package: project decisions do not apply to it (see LockedPackage.packageManager).
       if (pkg.packageManager === true) {
         continue;
       }
@@ -96,12 +96,12 @@ export class InstallScriptRule {
       }
       seen.add(id);
       const exec = pkg.source.kind === 'unknown' && /^exec:/i.test(pkg.source.url ?? '');
-      // yarn 2+: `prepack` git-зависимости yarn исполняет при любых enableScripts и
-      // dependenciesMeta (замер 4.0.2–4.18.1); `exec:` — тоже, кроме yarn 4.14+ (там он
-      // собирается, только если скрипты разрешены: enableScripts или built: true).
+      // yarn 2+: yarn runs `prepack` of a git dependency with any enableScripts and
+      // dependenciesMeta (measured on 4.0.2–4.18.1); `exec:` too, except yarn 4.14+ (there it
+      // is built only if scripts are allowed: enableScripts or built: true).
       const unconditional = berry && (pkg.source.kind === 'git' || (exec && settings.execGated !== true));
-      // yarn 2+ при запрете остальных: пакет вне dependenciesMeta.built: true не собирается
-      // (данные о его скрипте не нужны).
+      // yarn 2+ with the others forbidden: a package outside dependenciesMeta.built: true is not built
+      // (data about its script is not needed).
       if (
         berry &&
         settings.hasOnlyBuiltDependencies &&
@@ -118,8 +118,8 @@ export class InstallScriptRule {
       if (!hasScript || settings.ignoreScripts || AllowEntries.isAllowed(allow, pkg.name)) {
         continue;
       }
-      // Решение менеджера засчитывается там, где менеджер его исполняет: у yarn 2+
-      // built: false не останавливает `exec:` (его останавливает только запрет скриптов).
+      // A manager decision counts where the manager executes it: for yarn 2+
+      // built: false does not stop `exec:` (only forbidding scripts stops it).
       if (
         !unconditional &&
         (context.lock.kind === 'pnpm' || berry) &&
@@ -136,12 +136,12 @@ export class InstallScriptRule {
         subject: id,
         reason:
           context.lock.kind === 'pnpm'
-            ? `install-скрипт без решения: allowBuilds (true — разрешить, false — запретить) или installScripts.allow с причиной${unread}`
+            ? `install script without a decision: allowBuilds (true to allow, false to forbid) or installScripts.allow with a reason${unread}`
             : berry && unconditional
-              ? `${pkg.source.kind === 'git' ? 'prepack git-зависимости' : 'exec:-сборку'} yarn исполняет при любых enableScripts и dependenciesMeta — только installScripts.allow с причиной${unread}`
+              ? `${pkg.source.kind === 'git' ? 'prepack of a git dependency' : 'an exec: build'} is run by yarn with any enableScripts and dependenciesMeta; only installScripts.allow with a reason${unread}`
               : berry
-                ? `install-скрипт без решения: dependenciesMeta["${pkg.name}"].built в package.json (true — разрешить, false — запретить) или installScripts.allow с причиной${unread}`
-                : 'install-скрипт пакета вне installScripts.allow',
+                ? `install script without a decision: dependenciesMeta["${pkg.name}"].built in package.json (true to allow, false to forbid) or installScripts.allow with a reason${unread}`
+                : 'install script of a package outside installScripts.allow',
       });
     }
     if (unknown.length > 0 && !settings.ignoreScripts) {
@@ -149,8 +149,8 @@ export class InstallScriptRule {
         rule: 'install-script',
         verdict: 'unverified',
         path: context.lock.path,
-        subject: `${unknown.length} пакетов`,
-        reason: `нет данных об install-скрипте (lock-файл их не хранит, нет метаданных реестра): ${InstallScriptRule.sample(unknown)}`,
+        subject: `${unknown.length} packages`,
+        reason: `no data about the install script (the lockfile does not store it, no registry metadata): ${InstallScriptRule.sample(unknown)}`,
       });
     }
     const names = new Set(context.lock.packages.map((pkg) => pkg.name));
@@ -188,17 +188,17 @@ export class InstallScriptRule {
       const declared = context.config.installScripts?.othersBlockedBy;
       const rc =
         settings.manager === 'yarn'
-          ? 'ignore-scripts true в .yarnrc'
+          ? 'ignore-scripts true in .yarnrc'
           : settings.manager === 'yarn-berry'
-            ? 'enableScripts: false в .yarnrc.yml'
-            : 'ignore-scripts=true в .npmrc';
+            ? 'enableScripts: false in .yarnrc.yml'
+            : 'ignore-scripts=true in .npmrc';
       const unread = settings.unread.length > 0 ? `; ${settings.unread.join('; ')}` : '';
       return declared !== undefined && AllowEntries.isAllowed({ declared }, 'declared')
         ? []
         : [
             finding(
               'installScripts.othersBlockedBy',
-              `${settings.manager !== 'yarn-berry' ? settings.manager : settings.execGated === true ? 'yarn 4.14+ с enableScripts: true' : 'yarn 2+ (до 4.14 — yarn.lock формата 8 и младше — по умолчанию)'} выполняет install-скрипты всех зависимостей и не умеет разрешать их списком: запрет остальных не подтверждён (${rc} или installScripts.othersBlockedBy с причиной)${unread}`,
+              `${settings.manager !== 'yarn-berry' ? settings.manager : settings.execGated === true ? 'yarn 4.14+ with enableScripts: true' : 'yarn 2+ (before 4.14: yarn.lock of format 8 and older, by default)'} runs the install scripts of all dependencies and cannot allow them by a list: forbidding the others is not confirmed (${rc} or installScripts.othersBlockedBy with a reason)${unread}`,
               'unverified',
             ),
           ];
@@ -211,25 +211,25 @@ export class InstallScriptRule {
           path: rootPath,
           subject: 'packageManager',
           reason:
-            'версия pnpm не зафиксирована (packageManager или devEngines.packageManager): pnpm < 10 выполняет install-скрипты всех зависимостей',
+            'the pnpm version is not pinned (packageManager or devEngines.packageManager): pnpm < 10 runs the install scripts of all dependencies',
         },
       ];
     }
     if (settings.allowAll) {
-      return [finding('dangerouslyAllowAllBuilds', 'разрешены install-скрипты ВСЕХ зависимостей')];
+      return [finding('dangerouslyAllowAllBuilds', 'install scripts of ALL dependencies are allowed')];
     }
     if (settings.pnpmMajor < 10 && !settings.hasOnlyBuiltDependencies) {
       return [
         finding(
           'onlyBuiltDependencies',
-          `pnpm ${settings.pnpmMajor} выполняет install-скрипты всех зависимостей, пока не задан onlyBuiltDependencies (поле pnpm в package.json)`,
+          `pnpm ${settings.pnpmMajor} runs the install scripts of all dependencies until onlyBuiltDependencies is set (the pnpm field in package.json)`,
         ),
       ];
     }
     return [];
   }
 
-  /** Каталоги проектов workspace (их скрипты — код самого репозитория, а не зависимости). */
+  /** Directories of workspace projects (their scripts are code of the repository itself, not dependencies). */
   private static workspaceDirs(
     context: RuleContext,
     rootJson: Readonly<Record<string, unknown>>,
@@ -246,10 +246,10 @@ export class InstallScriptRule {
   }
 
   /**
-   * Ссылка npm на каталог внутри репозитория, который не проект workspace (так
-   * npm ставит `file:./dep`): npm выполняет его скрипты, включая `prepare`.
-   * У pnpm и yarn `link:` скрипты цели не выполняются, а `file:`-каталог —
-   * источник `directory`.
+   * An npm link to a directory inside the repository that is not a workspace project (that is how
+   * npm installs `file:./dep`): npm runs its scripts, including `prepare`.
+   * For pnpm and yarn the scripts of a `link:` target are not run, and a `file:` directory is
+   * the `directory` source.
    */
   private static isLocalNonProject(pkg: LockedPackage, workspace: ReadonlySet<string>): boolean {
     const target = posix.normalize(pkg.source.url ?? '');
@@ -265,12 +265,12 @@ export class InstallScriptRule {
     if (pkg.source.kind === 'git') {
       return true;
     }
-    // yarn 2+ `exec:` собирает пакет, исполняя скрипт из репозитория, — при любых настройках скриптов.
+    // yarn 2+ `exec:` builds a package by running a script from the repository, with any script settings.
     if (pkg.source.kind === 'unknown' && /^exec:/i.test(pkg.source.url ?? '')) {
       return true;
     }
     if ((pkg.source.kind === 'directory' || pkg.source.kind === 'link') && pkg.source.url !== undefined) {
-      // Локальный каталог: его package.json — прямо в репозитории, по пути из lock-файла.
+      // A local directory: its package.json is right in the repository, at the path from the lockfile.
       return InstallScriptRule.directoryScript(join(context.root, pkg.source.url.replace(/^file:/i, '')));
     }
     if (pkg.installScript !== undefined) {
@@ -300,7 +300,7 @@ export class InstallScriptRule {
     }
   }
 
-  /** Запись решения: имя целиком или `имя@версия[ || версия]`. */
+  /** A decision entry: the whole name or `name@version[ || version]`. */
   private static listed(entries: ReadonlySet<string>, pkg: LockedPackage): boolean {
     if (entries.has(pkg.name)) {
       return true;
@@ -318,6 +318,6 @@ export class InstallScriptRule {
 
   private static sample(ids: readonly string[]): string {
     const shown = ids.slice(0, 10).join(', ');
-    return ids.length > 10 ? `${shown} и ещё ${ids.length - 10}` : shown;
+    return ids.length > 10 ? `${shown} and ${ids.length - 10} more` : shown;
   }
 }

@@ -2,9 +2,9 @@ import { deepFreeze } from '../deep-freeze';
 import { INSTALL_HOOKS } from './install-hooks.constant';
 
 /**
- * Скрипты, которые менеджер выполняет у зависимости из git или локального
- * каталога: к install-скриптам добавляется `prepare` (пакет собирается из
- * исходников при установке). У пакета из реестра `prepare` не выполняется.
+ * Scripts the manager runs for a dependency from git or a local
+ * directory: `prepare` is added to the install scripts (the package is built from
+ * source on install). For a registry package `prepare` is not run.
  */
 export const SOURCE_BUILD_HOOKS = [...INSTALL_HOOKS, 'prepare'] as const;
 

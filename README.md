@@ -3,7 +3,7 @@
 [![npm](https://img.shields.io/npm/v/@hoshinotatsuya/deps-guard.svg)](https://www.npmjs.com/package/@hoshinotatsuya/deps-guard)
 [![CI](https://github.com/HoshinoTatsuya/deps-guard/actions/workflows/ci.yml/badge.svg)](https://github.com/HoshinoTatsuya/deps-guard/actions/workflows/ci.yml)
 
-[Русская версия](README.ru.md) · [Changelog](CHANGELOG.md)
+[Russian version](README.ru.md) · [Changelog](CHANGELOG.md)
 
 A supply-chain gate for npm dependencies, for CI and commit hooks. It guards the **entry** of a
 dependency into the repository: a new dependency, a new install script, a new package source or a
@@ -158,7 +158,7 @@ deps-guard metadata [--root DIR] [--registry URL] [--out FILE] [--timeout-ms N]
   the default registry — never to scope registries or tarball hosts. Credentials inside a registry URL are
   never used or printed.
 
-Report texts, rule titles and CLI messages are in Russian; rule ids, verdicts, exit codes and the JSON /
+Report texts, rule titles and CLI messages are in English; rule ids, verdicts, exit codes and the JSON /
 SARIF / JUnit structure are stable and language-independent.
 
 ## CI
@@ -187,7 +187,7 @@ never reads `node_modules`.
 ## Jest gate
 
 `depsGuardGate(options)` from `@hoshinotatsuya/deps-guard/jest` takes the `check` options plus `title`
-(default `'deps-guard: цепочка поставок зависимостей'`) and registers one `it` per rule: findings are in the
+(default `'deps-guard: dependency supply chain'`) and registers one `it` per rule: findings are in the
 failure message, "not verified" is a red test too, a disabled rule is `it.skip` with the reason in its name.
 
 ## API

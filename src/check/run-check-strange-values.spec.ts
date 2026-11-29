@@ -9,14 +9,14 @@ import type { CheckReport } from '../types/check-report.type';
 import type { DepsGuardConfig } from '../types/deps-guard-config.type';
 
 /**
- * Значение входа, у которого `String()` бросает: отображение YAML (у
- * разборщика оно без прототипа), объект JSON с собственным полем `toString`
- * (`{"toString": 1}` — не функция, `valueOf` возвращает объект), объект без
- * прототипа от вызывающего. Ветка, которая разбирает такой вход, обязана дать
- * понятный отказ с текстом, а не TypeError вместо него: `check` по контракту
- * не бросает на непрочитанном входе, а правило — не теряет свою находку.
+ * An input value whose `String()` throws: a YAML mapping (from the
+ * parser it has no prototype), a JSON object with its own `toString` field
+ * (`{"toString": 1}` is not a function, `valueOf` returns an object), an object without a
+ * prototype from the caller. The branch that handles such an input must give
+ * a clear refusal with a text, not a TypeError instead of it: by contract `check`
+ * does not throw on an unread input, and a rule does not lose its finding.
  */
-describe('RunCheck: «странное» значение входа — понятный отказ, а не TypeError', () => {
+describe('RunCheck: a "strange" input value gives a clear refusal, not a TypeError', () => {
   const dirs: string[] = [];
 
   afterEach(() => {
@@ -42,16 +42,16 @@ describe('RunCheck: «странное» значение входа — пон�
   const input = (report: CheckReport): string[] =>
     report.findings.filter((finding) => finding.rule === 'input').map((finding) => finding.reason);
 
-  it('pnpm-lock.yaml: lockfileVersion — отображение', () => {
+  it('pnpm-lock.yaml: lockfileVersion is a mapping', () => {
     const dir = green();
     edit(dir, 'pnpm-lock.yaml', (text) => text.replace("lockfileVersion: '9.0'", 'lockfileVersion:\n  a: b'));
     const report = DepsGuard.check({ root: dir, now: GreenProject.NOW });
     expect(input(report)).toEqual([
-      'pnpm-lock.yaml:2: lockfileVersion «[object Object]» не поддерживается (поддержаны 6.x и 9.x)',
+      'pnpm-lock.yaml:2: lockfileVersion "[object Object]" is not supported (6.x and 9.x are supported)',
     ]);
   });
 
-  it('pnpm-lock.yaml: resolution.type — отображение', () => {
+  it('pnpm-lock.yaml: resolution.type is a mapping', () => {
     const dir = green();
     edit(dir, 'pnpm-lock.yaml', (text) =>
       text.replace(
@@ -64,7 +64,7 @@ describe('RunCheck: «странное» значение входа — пон�
     expect(report.findings.map((finding) => finding.reason).join('\n')).not.toContain('Cannot convert');
   });
 
-  it('package-lock.json: lockfileVersion — объект с полем toString', () => {
+  it('package-lock.json: lockfileVersion is an object with a toString field', () => {
     const dir = TempDir.create({
       'package.json': '{"name":"x"}',
       'package-lock.json': '{"lockfileVersion":{"toString":1},"packages":{}}',
@@ -73,11 +73,11 @@ describe('RunCheck: «странное» значение входа — пон�
     dirs.push(dir);
     const report = DepsGuard.check({ root: dir });
     expect(input(report)).toEqual([
-      'package-lock.json: lockfileVersion [object Object] не поддерживается (поддержаны 2 и 3, npm 7+)',
+      'package-lock.json: lockfileVersion [object Object] is not supported (2 and 3 are supported, npm 7+)',
     ]);
   });
 
-  it('yarn.lock: __metadata.version — отображение', () => {
+  it('yarn.lock: __metadata.version is a mapping', () => {
     const dir = TempDir.create();
     dirs.push(dir);
     TempDir.copyFixture(join('yarn-berry-project', 'formats', 'v10-yarn-4.18.1'), dir);
@@ -87,20 +87,20 @@ describe('RunCheck: «странное» значение входа — пон�
     );
     const report = DepsGuard.check({ root: dir });
     expect(input(report)).toEqual([
-      'yarn.lock:5: __metadata.version «[object Object]» не поддерживается (поддержаны 4, 5, 6, 7, 8, 9, 10)',
+      'yarn.lock:5: __metadata.version "[object Object]" is not supported (supported: 4, 5, 6, 7, 8, 9, 10)',
     ]);
   });
 
-  it('deps-guard.json: bannedPackages[].name — объект с полем toString', () => {
+  it('deps-guard.json: bannedPackages[].name is an object with a toString field', () => {
     const dir = green();
     edit(dir, 'deps-guard.json', (text) => text.replace('"name": "request"', '"name": { "toString": 1 }'));
     const report = DepsGuard.check({ root: dir, now: GreenProject.NOW });
     expect(input(report)).toEqual([
-      'deps-guard.json: bannedPackages[0].name: ожидалось имя пакета реестра (x или @scope/x, без версии), получено «[object Object]»',
+      'deps-guard.json: bannedPackages[0].name: expected a registry package name (x or @scope/x, without a version), got "[object Object]"',
     ]);
   });
 
-  it('параметр config: bannedPackages[].name — объект без прототипа', () => {
+  it('config parameter: bannedPackages[].name is an object without a prototype', () => {
     const dir = green();
     const config = {
       ...GreenProject.config(),
@@ -108,11 +108,11 @@ describe('RunCheck: «странное» значение входа — пон�
     } as unknown as DepsGuardConfig;
     const report = DepsGuard.check({ root: dir, now: GreenProject.NOW, config });
     expect(input(report)).toEqual([
-      'deps-guard.json: bannedPackages[0].name: ожидалось имя пакета реестра (x или @scope/x, без версии), получено «[object Object]»',
+      'deps-guard.json: bannedPackages[0].name: expected a registry package name (x or @scope/x, without a version), got "[object Object]"',
     ]);
   });
 
-  it('package.json: значение зависимости — объект с полем toString', () => {
+  it('package.json: a dependency value is an object with a toString field', () => {
     const dir = green();
     edit(dir, 'package.json', (text) => {
       const json = JSON.parse(text) as { dependencies?: Record<string, unknown> };
@@ -128,7 +128,7 @@ describe('RunCheck: «странное» значение входа — пон�
     expect(reasons.filter((line) => line.includes('weird')).length).toBeGreaterThan(0);
   });
 
-  it('параметр metadata: дата публикации — объект без прототипа', () => {
+  it('metadata parameter: a publish date is an object without a prototype', () => {
     const dir = green();
     const metadata = GreenProject.metadata(dir);
     const [name, entry] = Object.entries(metadata)[0] as [string, (typeof metadata)[string]];
@@ -140,10 +140,10 @@ describe('RunCheck: «странное» значение входа — пон�
     });
     const freshness = report.findings.filter((finding) => finding.rule === 'freshness');
     expect(freshness.map((finding) => finding.verdict)).toEqual(['unverified']);
-    expect(freshness[0]?.reason).toContain(`${name}@${version} (дата «[object Object]» не разобрана)`);
+    expect(freshness[0]?.reason).toContain(`${name}@${version} (date "[object Object]" not parsed)`);
   });
 
-  it('.yarnrc.yml: checksumBehavior — отображение — нарушение источника с текстом', () => {
+  it('.yarnrc.yml: checksumBehavior is a mapping, a source violation with a text', () => {
     const dir = TempDir.create();
     dirs.push(dir);
     TempDir.copyFixture(join('yarn-berry-project', 'formats', 'v10-yarn-4.18.1'), dir);
@@ -156,13 +156,13 @@ describe('RunCheck: «странное» значение входа — пон�
     expect(source.map((finding) => [finding.verdict, finding.reason])).toEqual([
       [
         'violation',
-        'checksumBehavior: [object Object] — yarn не останавливает установку при несовпадении checksum (нужно throw или без ключа)',
+        'checksumBehavior: [object Object] — yarn does not stop the install on a checksum mismatch (throw or no key is required)',
       ],
     ]);
   });
 });
 
-describe('Cli.main: отказ со «странным» значением — код 2 и текст, а не TypeError', () => {
+describe('Cli.main: a refusal with a "strange" value gives code 2 and a text, not a TypeError', () => {
   const dirs: string[] = [];
 
   afterEach(() => {
@@ -173,9 +173,9 @@ describe('Cli.main: отказ со «странным» значением — 
 
   it.each([
     ['null', (): unknown => null, 'null'],
-    ['без прототипа', (): unknown => Object.create(null), '[object Object]'],
+    ['without a prototype', (): unknown => Object.create(null), '[object Object]'],
     [
-      'с бросающим toString',
+      'with a throwing toString',
       (): unknown => ({
         toString: () => {
           throw new Error('toString');
@@ -183,7 +183,7 @@ describe('Cli.main: отказ со «странным» значением — 
       }),
       '[object Object]',
     ],
-  ])('вывод бросил значение %s', async (_label, make, text) => {
+  ])('the output threw a value %s', async (_label, make, text) => {
     const dir = GreenProject.create();
     dirs.push(dir);
     const errors: string[] = [];

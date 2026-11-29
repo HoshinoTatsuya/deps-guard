@@ -15,24 +15,24 @@ import { YamlSubsetError } from '../yaml/yaml-subset.error';
 import { PackageOrigin } from './package-origin';
 
 /**
- * yarn.lock yarn 2+ (berry): YAML с `__metadata` (`version` формата, `cacheKey`)
- * и записями «дескрипторы через запятую → пакет». Дескриптор —
- * `имя@протокол:диапазон[::привязка]`; у пакета `resolution` — локатор
- * `имя@протокол:ссылка[#…][::параметры]`, `checksum` — sha512 архива в кэше
- * yarn (у yarn 4.1+ с префиксом `cacheKey/`), `linkType` (`hard` — пакет,
- * `soft` — проект workspace, ссылка, портал).
+ * yarn.lock of yarn 2+ (berry): YAML with `__metadata` (the format `version`, `cacheKey`)
+ * and entries "comma-separated descriptors → package". A descriptor is
+ * `name@protocol:range[::binding]`; the package `resolution` is a locator
+ * `name@protocol:reference[#…][::parameters]`, `checksum` is the sha512 of the archive in the
+ * yarn cache (in yarn 4.1+ with the `cacheKey/` prefix), `linkType` (`hard` is a package,
+ * `soft` is a workspace project, a link, a portal).
  *
- * Источник — по протоколу локатора: `npm:` — реестр установки; `workspace:` —
- * проект (запись даёт прямые зависимости проекта: yarn пишет их одним списком
- * без деления на поля); `patch:` — источник исходного пакета; `link:` —
- * ссылка, `portal:` и `file:` — каталог или архив (путь от проекта, указанного
- * в привязке `locator=`); `exec:` — пакет, который yarn собирает, исполняя
- * скрипт, — нераспознанный источник; адрес с `#commit=` — git; прочий http(s)
- * — архив по адресу. Форматы 8, 9 (yarn 4.14) и 10 (yarn 4.15+) по записям
- * одинаковы (замер: один проект, записанный yarn 4.13.0, 4.14.1 и 4.18.1, —
- * файлы отличаются только `__metadata.version`); меняются умолчания настроек
- * (см. {@link Lockfile.berryFormat}). Версия формата вне 4–10, неизвестный протокол в
- * `resolution`, запись без него — отказ: формат читается целиком или никак.
+ * The source is by the locator protocol: `npm:` is the install registry; `workspace:` is a
+ * project (the entry gives the direct dependencies of the project: yarn writes them as one list
+ * without splitting into fields); `patch:` is the source of the original package; `link:` is
+ * a link, `portal:` and `file:` are a directory or an archive (a path from the project named
+ * in the `locator=` binding); `exec:` is a package yarn builds by running
+ * a script, an unrecognised source; a URL with `#commit=` is git; any other http(s)
+ * is an archive by URL. Formats 8, 9 (yarn 4.14) and 10 (yarn 4.15+) have the same
+ * entries (measured: one project written by yarn 4.13.0, 4.14.1 and 4.18.1;
+ * the files differ only in `__metadata.version`); the setting defaults change
+ * (see {@link Lockfile.berryFormat}). A format version outside 4–10, an unknown protocol in
+ * `resolution`, an entry without it are refused: the format is read entirely or not at all.
  */
 export class ParseYarnBerryLock {
   public static readonly VERSIONS = ['4', '5', '6', '7', '8', '9', '10'] as const;
@@ -49,7 +49,7 @@ export class ParseYarnBerryLock {
     }
     const root = document.value;
     if (!ParseYarnBerryLock.isObject(root) || !ParseYarnBerryLock.isObject(root.__metadata ?? null)) {
-      throw new InputUnreadableError(path, 'yarn.lock yarn 2+: нет раздела __metadata');
+      throw new InputUnreadableError(path, 'yarn.lock of yarn 2+: no __metadata section');
     }
     const metadata = root.__metadata as YamlObject;
     const version = metadata.version;
@@ -59,7 +59,7 @@ export class ParseYarnBerryLock {
     ) {
       throw new InputUnreadableError(
         path,
-        `__metadata.version «${valueText(version)}» не поддерживается (поддержаны ${ParseYarnBerryLock.VERSIONS.join(', ')})`,
+        `__metadata.version "${valueText(version)}" is not supported (supported: ${ParseYarnBerryLock.VERSIONS.join(', ')})`,
         document.lineOf(metadata, 'version'),
       );
     }
@@ -67,7 +67,7 @@ export class ParseYarnBerryLock {
     if (cacheKey !== undefined && cacheKey !== null && typeof cacheKey !== 'string') {
       throw new InputUnreadableError(
         path,
-        '__metadata.cacheKey: ожидалась строка',
+        '__metadata.cacheKey: expected a string',
         document.lineOf(metadata, 'cacheKey'),
       );
     }
@@ -79,21 +79,20 @@ export class ParseYarnBerryLock {
       }
       const line = document.lineOf(root, key);
       const fail = (detail: string): never => {
-        throw new InputUnreadableError(path, `запись «${key}»: ${detail}`, line);
+        throw new InputUnreadableError(path, `entry "${key}": ${detail}`, line);
       };
       if (!ParseYarnBerryLock.isObject(body)) {
-        fail('ожидалось отображение');
+        fail('expected a mapping');
       }
       const entry = body as YamlObject;
       if (typeof entry.resolution !== 'string' || typeof entry.version !== 'string') {
-        fail('нет resolution или version');
+        fail('no resolution or version');
       }
-      const locator =
-        ParseYarnBerryLock.locator(entry.resolution as string) ?? fail('resolution не разобран');
+      const locator = ParseYarnBerryLock.locator(entry.resolution as string) ?? fail('resolution not parsed');
       for (const descriptor of key.split(/,\s*/)) {
         const parsed = ParseYarnBerryLock.splitIdent(descriptor);
         if (parsed === undefined) {
-          fail(`дескриптор «${descriptor}» не разобран`);
+          fail(`descriptor "${descriptor}" not parsed`);
         }
         descriptors.add(ParseYarnBerryLock.unbound(descriptor));
       }
@@ -108,7 +107,7 @@ export class ParseYarnBerryLock {
     const packages: LockedPackage[] = [];
     const importers: Record<string, Record<string, LockedDirect>> = Object.create(null);
     const dangling: DanglingReference[] = [];
-    // Дескриптор (как есть и без привязки `::locator=`) → ключ записи: по нему разрешаются рёбра.
+    // A descriptor (as is and without the `::locator=` binding) → the entry key: edges resolve by it.
     const keyOf = new Map<string, string>();
     for (const { key } of entries) {
       for (const descriptor of key.split(/,\s*/)) {
@@ -118,7 +117,7 @@ export class ParseYarnBerryLock {
         }
       }
     }
-    // Проект workspace — не пакет дерева: его зависимости судятся от самого проекта.
+    // A workspace project is not a tree package: its dependencies are judged from the project itself.
     const projects = new Set(
       entries.filter(({ locator }) => locator.protocol === 'workspace').map(({ key }) => key),
     );
@@ -153,7 +152,7 @@ export class ParseYarnBerryLock {
       }
       const checksum = body.checksum;
       if (checksum !== undefined && checksum !== null && typeof checksum !== 'string') {
-        throw new InputUnreadableError(path, `запись «${key}»: checksum не строка`, line);
+        throw new InputUnreadableError(path, `entry "${key}": checksum is not a string`, line);
       }
       const requires = new Set<string>();
       for (const [name, direct] of Object.entries(ParseYarnBerryLock.directsOf(document, body, key, path))) {
@@ -187,8 +186,8 @@ export class ParseYarnBerryLock {
   }
 
   /**
-   * Диапазон, как yarn пишет его в дескриптор: у диапазона реестра без
-   * протокола — `npm:` (формат 8; формат 4–6 пишет диапазон как есть).
+   * The range as yarn writes it into a descriptor: a registry range without a
+   * protocol gets `npm:` (format 8; formats 4–6 write the range as is).
    */
   public static descriptorRange(specifier: string): string {
     const spec = specifier.trim();
@@ -197,7 +196,7 @@ export class ParseYarnBerryLock {
       : `npm:${spec}`;
   }
 
-  /** Локатор `имя@протокол:ссылка[#…][::параметры]`. */
+  /** A locator `name@protocol:reference[#…][::parameters]`. */
   private static locator(text: string): BerryLocator | undefined {
     const ident = ParseYarnBerryLock.splitIdent(text);
     if (ident === undefined) {
@@ -219,7 +218,7 @@ export class ParseYarnBerryLock {
     };
   }
 
-  /** `имя@остаток`, имя — `x` или `@scope/x`. */
+  /** `name@rest`, the name is `x` or `@scope/x`. */
   private static splitIdent(text: string): { name: string; range: string } | undefined {
     const at = text.startsWith('@') ? text.indexOf('@', text.indexOf('/') + 1) : text.indexOf('@');
     const name = at > 0 ? text.slice(0, at) : '';
@@ -233,7 +232,7 @@ export class ParseYarnBerryLock {
     return { name, range: text.slice(at + 1) };
   }
 
-  /** Дескриптор без привязки к проекту (`::locator=…`), как его пишет workspace в dependencies. */
+  /** A descriptor without the project binding (`::locator=…`), as a workspace writes it into dependencies. */
   private static unbound(descriptor: string): string {
     return descriptor.replace(/::.*$/, '');
   }
@@ -251,7 +250,7 @@ export class ParseYarnBerryLock {
     line: number | undefined,
   ): PackageSource {
     const fail = (detail: string): never => {
-      throw new InputUnreadableError(path, `запись «${key}»: ${detail}`, line);
+      throw new InputUnreadableError(path, `entry "${key}": ${detail}`, line);
     };
     const importer = (): string => {
       const bound = locator.params.get('locator');
@@ -260,7 +259,7 @@ export class ParseYarnBerryLock {
       }
       const owner = ParseYarnBerryLock.locator(bound);
       if (owner?.protocol !== 'workspace') {
-        return fail(`привязка «${bound}» — не проект workspace`);
+        return fail(`binding "${bound}" — not a workspace project`);
       }
       return workspaces.get(owner.name) ?? ParseYarnBerryLock.workspacePath(owner.reference);
     };
@@ -272,7 +271,7 @@ export class ParseYarnBerryLock {
       case 'patch': {
         const inner = ParseYarnBerryLock.locator(decodeURIComponent(locator.reference));
         if (inner === undefined || inner.protocol === 'patch') {
-          return fail('исходный пакет patch: не разобран');
+          return fail('the original package of patch: not parsed');
         }
         return ParseYarnBerryLock.sourceOf(inner, workspaces, key, path, line);
       }
@@ -297,7 +296,7 @@ export class ParseYarnBerryLock {
         if (locator.protocol === 'http' || locator.protocol === 'https') {
           return PackageOrigin.fromUrl(locator.raw);
         }
-        return fail(`протокол «${locator.protocol}:» не поддерживается`);
+        return fail(`protocol "${locator.protocol}:" is not supported`);
       }
     }
   }
@@ -314,14 +313,14 @@ export class ParseYarnBerryLock {
       return directs;
     }
     if (!ParseYarnBerryLock.isObject(deps)) {
-      throw new InputUnreadableError(path, `запись «${key}»: dependencies — ожидалось отображение`);
+      throw new InputUnreadableError(path, `entry "${key}": dependencies — expected a mapping`);
     }
     for (const [name, specifier] of Object.entries(deps)) {
       const line = document.lineOf(deps, name);
       if (typeof specifier !== 'string') {
         throw new InputUnreadableError(
           path,
-          `запись «${key}»: dependencies.${name} — ожидалась строка`,
+          `entry "${key}": dependencies.${name} — expected a string`,
           line,
         );
       }

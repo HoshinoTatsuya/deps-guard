@@ -1,8 +1,8 @@
-/** Реестр установки из `.npmrc`/`.yarnrc` проекта. */
+/** An install registry from the project `.npmrc`/`.yarnrc`. */
 export interface RegistryDeclaration {
-  /** `registry` или `@scope:registry`. */
+  /** `registry` or `@scope:registry`. */
   readonly key: string;
-  /** `@scope` для реестра scope; `undefined` — реестр по умолчанию. */
+  /** `@scope` for a scope registry; `undefined` means the default registry. */
   readonly scope: string | undefined;
   readonly value: string;
   readonly path: string;

@@ -5,7 +5,7 @@ import { ParsePnpmLock } from './parse-pnpm-lock';
 import { ParseYarnBerryLock } from './parse-yarn-berry-lock';
 import { ParseYarnLock } from './parse-yarn-lock';
 
-/** Рёбра дерева (`LockedPackage.dependencies`) и цели прямых зависимостей (`target`) у каждого формата. */
+/** Tree edges (`LockedPackage.dependencies`) and targets of direct dependencies (`target`) for each format. */
 const edges = (lock: Lockfile): Record<string, readonly string[]> =>
   Object.fromEntries(lock.packages.map((pkg) => [pkg.key, pkg.dependencies ?? []]));
 
@@ -17,8 +17,8 @@ const targets = (lock: Lockfile): Record<string, Record<string, string | undefin
     ]),
   );
 
-describe('рёбра дерева зависимостей', () => {
-  it('pnpm v6: ключи с «/» и суффиксом peer, алиас ключом цели, optional; link: — не ребро и не цель', () => {
+describe('dependency tree edges', () => {
+  it('pnpm v6: keys with "/" and a peer suffix, an alias with the target key, optional; link: is neither an edge nor a target', () => {
     const lock = ParsePnpmLock.parse(
       [
         "lockfileVersion: '6.0'",
@@ -64,7 +64,7 @@ describe('рёбра дерева зависимостей', () => {
     });
   });
 
-  it('pnpm v9: рёбра из snapshots (peer-варианты — один пакет), config-зависимость документа окружения — цель', () => {
+  it('pnpm v9: edges from snapshots (peer variants are one package), a config dependency of the environment document is a target', () => {
     const lock = ParsePnpmLock.parse(
       [
         '---',
@@ -122,7 +122,7 @@ describe('рёбра дерева зависимостей', () => {
     expect(lock.configDependencies?.cfg?.target).toBe('cfg@1.0.0');
   });
 
-  it('pnpm: зависимости snapshot не отображением имён на версии — отказ, а не пропуск ребра', () => {
+  it('pnpm: snapshot dependencies that are not a mapping of names to versions are refused, not a skipped edge', () => {
     const text = [
       "lockfileVersion: '9.0'",
       'packages:',
@@ -135,10 +135,12 @@ describe('рёбра дерева зависимостей', () => {
       '',
     ].join('\n');
     expect(() => ParsePnpmLock.parse(text, 'pnpm-lock.yaml')).toThrow(InputUnreadableError);
-    expect(() => ParsePnpmLock.parse(text, 'pnpm-lock.yaml')).toThrow('ожидалось отображение имён на версии');
+    expect(() => ParsePnpmLock.parse(text, 'pnpm-lock.yaml')).toThrow(
+      'expected a mapping of names to versions',
+    );
   });
 
-  it('npm: поиск как у node (вложенная копия перекрывает корневую), peer — только установленный, ссылка — зависимости цели', () => {
+  it('npm: lookup as in node (a nested copy overrides the root one), peer only if installed, a link gives the target dependencies', () => {
     const lock = ParseNpmLock.parse(
       JSON.stringify({
         lockfileVersion: 3,
@@ -176,7 +178,7 @@ describe('рёбра дерева зависимостей', () => {
     });
   });
 
-  it('yarn 1: блоки dependencies и optionalDependencies (scope в кавычках, алиас), прочие блоки — не рёбра', () => {
+  it('yarn 1: dependencies and optionalDependencies blocks (scope in quotes, an alias), other blocks are not edges', () => {
     const lock = ParseYarnLock.parse(
       [
         '# yarn lockfile v1',
@@ -212,7 +214,7 @@ describe('рёбра дерева зависимостей', () => {
     expect(lock.packages.map((pkg) => pkg.name)).toEqual(['kit', '@s/b', 'old-orm', 'opt']);
   });
 
-  it('yarn 1: неразобранная строка блока зависимостей — отказ со строкой', () => {
+  it('yarn 1: an unparsed line of a dependency block is refused with the line', () => {
     const text = [
       '# yarn lockfile v1',
       '',
@@ -221,10 +223,10 @@ describe('рёбра дерева зависимостей', () => {
       '  dependencies:',
       '    b',
     ].join('\n');
-    expect(() => ParseYarnLock.parse(text, 'yarn.lock')).toThrow('dependencies: строка не разобрана: b');
+    expect(() => ParseYarnLock.parse(text, 'yarn.lock')).toThrow('dependencies: line not parsed: b');
   });
 
-  it('yarn 2+: дескриптор с привязкой ::locator=, зависимость на проект workspace — не ребро и не цель', () => {
+  it('yarn 2+: a descriptor with the ::locator= binding, a dependency on a workspace project is neither an edge nor a target', () => {
     const lock = ParseYarnBerryLock.parse(
       [
         '__metadata:',

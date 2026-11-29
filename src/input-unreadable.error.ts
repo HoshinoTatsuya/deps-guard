@@ -1,11 +1,11 @@
 /**
- * Вход гейта не прочитан: нет файла, битый JSON/YAML, неизвестный ключ
- * настройки, неподдерживаемый формат lock-файла. Гейт отвечает «не проверено»,
- * а не «чисто»: непрочитанный lock-файл — непроверенное дерево.
+ * A gate input was not read: no file, broken JSON/YAML, an unknown configuration
+ * key, an unsupported lockfile format. The gate answers "not verified",
+ * not "clean": an unread lockfile is an unverified tree.
  */
 export class InputUnreadableError extends Error {
   public constructor(
-    /** Файл относительно корня проекта. */
+    /** The file relative to the project root. */
     public readonly path: string,
     detail: string,
     public readonly line?: number,

@@ -9,19 +9,19 @@ import type { RuleStatus } from '../types/rule-status.type';
 import { ExitCodeOf } from './exit-code-of';
 
 /**
- * Отчёт в форматах: текст для журнала CI, JSON, SARIF 2.1.0 (интерфейс
- * GitHub/GitLab/IDE) и JUnit XML (вкладка тестов CI). В SARIF «не проверено»
- * — `kind: review`, а не `pass`; в JUnit нарушение — `<failure>`, «не
- * проверено» и «не прочитано» — `<error>`, отключённое правило — `<skipped>`
- * с причиной: ни один формат не показывает непроверенное зелёным.
+ * The report in formats: text for the CI log, JSON, SARIF 2.1.0 (the
+ * GitHub/GitLab/IDE interface) and JUnit XML (the CI tests tab). In SARIF "not verified"
+ * is `kind: review`, not `pass`; in JUnit a violation is `<failure>`, "not
+ * verified" and "not read" are `<error>`, a disabled rule is `<skipped>`
+ * with the reason: no format shows the unverified as green.
  */
 export class RenderReport {
   private static readonly STATUS_TEXT: Readonly<Record<RuleStatus, string>> = {
-    passed: 'чисто',
-    failed: 'НАРУШЕНИЯ',
-    unverified: 'НЕ ПРОВЕРЕНО',
-    broken: 'НЕ ПРОЧИТАНО',
-    disabled: 'отключено',
+    passed: 'clean',
+    failed: 'VIOLATIONS',
+    unverified: 'NOT VERIFIED',
+    broken: 'NOT READ',
+    disabled: 'disabled',
   };
 
   public static render(format: ReportFormat, report: CheckReport): string {
@@ -37,7 +37,7 @@ export class RenderReport {
     }
   }
 
-  /** Одна находка строкой: `путь:строка [правило/вердикт] предмет — причина`. */
+  /** One finding as a line: `path:line [rule/verdict] subject — reason`. */
   public static line(finding: Finding): string {
     const where = finding.line === undefined ? finding.path : `${finding.path}:${finding.line}`;
     return `${where} [${finding.rule}/${finding.verdict}] ${finding.subject} — ${finding.reason}`;
@@ -46,23 +46,23 @@ export class RenderReport {
   private static text(report: CheckReport): string {
     const lines = [
       `${report.tool.name} ${report.tool.version}${report.lockfile ? ` — ${report.lockfile}` : ''}`,
-      ...(report.now === undefined ? [] : [`опорное время: ${report.now}`]),
-      ...(report.warnings ?? []).map((warning) => `ПРЕДУПРЕЖДЕНИЕ: ${warning}`),
+      ...(report.now === undefined ? [] : [`reference time: ${report.now}`]),
+      ...(report.warnings ?? []).map((warning) => `WARNING: ${warning}`),
     ];
     for (const rule of report.rules) {
       const tail =
-        rule.status === 'disabled' ? `: ${rule.disabledReason ?? ''}` : ` (рассмотрено ${rule.checked})`;
+        rule.status === 'disabled' ? `: ${rule.disabledReason ?? ''}` : ` (checked ${rule.checked})`;
       lines.push(`  ${RenderReport.STATUS_TEXT[rule.status].padEnd(13)} ${rule.rule} — ${rule.title}${tail}`);
     }
     if (report.findings.length > 0) {
-      lines.push('', 'Находки:');
+      lines.push('', 'Findings:');
       lines.push(...report.findings.map((finding) => `  ${RenderReport.line(finding)}`));
     }
     const count = (verdict: Finding['verdict']): number =>
       report.findings.filter((finding) => finding.verdict === verdict).length;
     lines.push(
       '',
-      `Итог: нарушений ${count('violation')}, устарело ${count('stale')}, не проверено ${count('unverified')}, не прочитано ${count('broken')}, созрело допусков ${count('matured')} (удалите их, код не меняют) → код ${ExitCodeOf.report(report)}`,
+      `Total: violations ${count('violation')}, stale ${count('stale')}, not verified ${count('unverified')}, not read ${count('broken')}, matured allowances ${count('matured')} (remove them, they do not change the code) → code ${ExitCodeOf.report(report)}`,
     );
     return `${lines.join('\n')}\n`;
   }
@@ -143,9 +143,9 @@ export class RenderReport {
       const body = RenderReport.xml(own.map((finding) => RenderReport.line(finding)).join('\n'));
       let inner = '';
       if (rule.status === 'disabled') {
-        inner = `<skipped message="${RenderReport.xml(`отключено: ${rule.disabledReason ?? ''}`)}"/>`;
+        inner = `<skipped message="${RenderReport.xml(`disabled: ${rule.disabledReason ?? ''}`)}"/>`;
       } else if (rule.status === 'failed') {
-        inner = `<failure type="violation" message="${RenderReport.xml(`находок: ${own.length}`)}">${body}</failure>`;
+        inner = `<failure type="violation" message="${RenderReport.xml(`findings: ${own.length}`)}">${body}</failure>`;
       } else if (rule.status === 'unverified' || rule.status === 'broken') {
         inner = `<error type="${rule.status}" message="${RenderReport.xml(RenderReport.STATUS_TEXT[rule.status])}">${body}</error>`;
       } else if (own.length > 0) {

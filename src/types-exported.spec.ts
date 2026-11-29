@@ -7,9 +7,9 @@ import type {
   Verdict,
 } from './index';
 
-/** Типы элементов публичных полей экспортированы: потребитель может их назвать. */
-describe('экспорт типов', () => {
-  it('элементы Lockfile.dangling, configDependencies и catalogs, вердикт matured, CliIo.clock', () => {
+/** Element types of public fields are exported: a consumer can name them. */
+describe('type exports', () => {
+  it('elements of Lockfile.dangling, configDependencies and catalogs, the matured verdict, CliIo.clock', () => {
     const dangling: DanglingReference = { importer: '.', name: 'a', version: '1.0.0' };
     const config: LockedConfigDependency = { specifier: '1.0.0' };
     const catalog: LockedCatalogEntry = { specifier: '^1.0.0' };

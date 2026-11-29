@@ -8,11 +8,11 @@ import { YamlSubset } from '../yaml/yaml-subset';
 import { YamlSubsetError } from '../yaml/yaml-subset.error';
 
 /**
- * `.yarnrc.yml` проекта yarn 2+. yarn читает его js-yaml со схемой FAILSAFE
- * (каждый скаляр — строка) и приводит значение к типу настройки сам: булево —
- * `true`/`1` и `false`/`0`, иное — ошибка yarn. Разборщик гейта строже
- * ({@link YamlSubset}): всё, что разборщики читают по-разному, — отказ.
- * Значение `${ПЕРЕМЕННАЯ}` yarn берёт из окружения — гейт его не видит.
+ * The `.yarnrc.yml` of a yarn 2+ project. yarn reads it with js-yaml and the FAILSAFE schema
+ * (every scalar is a string) and converts the value to the setting type itself: a boolean is
+ * `true`/`1` and `false`/`0`, anything else is a yarn error. The gate's parser is stricter
+ * ({@link YamlSubset}): everything the parsers read differently is refused.
+ * yarn takes a `${VARIABLE}` value from the environment: the gate does not see it.
  */
 export class YarnrcYml {
   public static readonly FILE = '.yarnrc.yml';
@@ -34,7 +34,7 @@ export class YarnrcYml {
     }
     const value = document.value;
     if (value !== null && (typeof value !== 'object' || Array.isArray(value))) {
-      throw new InputUnreadableError(label, 'ожидалось отображение');
+      throw new InputUnreadableError(label, 'expected a mapping');
     }
     return document;
   }
@@ -45,9 +45,9 @@ export class YarnrcYml {
   }
 
   /**
-   * Булева настройка верхнего уровня так, как её приводит yarn: `true`/`1` —
-   * true, `false`/`0` — false; нет ключа — `undefined`; `${…}` — `'env'`;
-   * иное (в том числе пустое значение) — отказ со строкой.
+   * A top-level boolean setting the way yarn converts it: `true`/`1` is
+   * true, `false`/`0` is false; no key gives `undefined`; `${…}` gives `'env'`;
+   * anything else (including an empty value) is refused with the line.
    */
   public static flag(document: YamlDocument | undefined, key: string): boolean | 'env' | undefined {
     const settings = YarnrcYml.settings(document);
@@ -66,7 +66,7 @@ export class YarnrcYml {
     }
     throw new InputUnreadableError(
       YarnrcYml.FILE,
-      `${key}: ожидалось true или false (yarn принимает true/1 и false/0)`,
+      `${key}: expected true or false (yarn accepts true/1 and false/0)`,
       document?.lineOf(settings, key),
     );
   }

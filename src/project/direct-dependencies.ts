@@ -5,7 +5,7 @@ import type { DirectDependency } from '../types/direct-dependency.type';
 import type { Manifest } from '../types/manifest.type';
 import { valueText } from '../value-text';
 
-/** Прямые зависимости package.json по устанавливаемым полям; цель алиаса — {@link PackageOrigin}. */
+/** Direct dependencies of package.json by the installed fields; the alias target is {@link PackageOrigin}. */
 export class DirectDependencies {
   public static of(
     manifest: Manifest,

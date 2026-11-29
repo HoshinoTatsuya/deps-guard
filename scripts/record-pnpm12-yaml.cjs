@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// Записывает, как pnpm 12 читает набор pnpm-workspace.yaml (fixtures/yaml-oracle/inputs.json):
-// `pnpm config list --json` в одноразовом каталоге, с изолированным HOME и без сети
-// (реестр — закрытый порт 127.0.0.1:9, загрузка версий corepack выключена). Результат —
-// fixtures/yaml-oracle/pnpm12.json; спека сверяет с ним разборщик гейта.
+// Records how pnpm 12 reads a set of pnpm-workspace.yaml files (fixtures/yaml-oracle/inputs.json):
+// `pnpm config list --json` in a throwaway directory, with an isolated HOME and without the network
+// (the registry is the closed port 127.0.0.1:9, corepack version download is off). The result is
+// fixtures/yaml-oracle/pnpm12.json; the spec compares the gate's parser with it.
 //
-// Использование: PNPM12=<путь к исполняемому pnpm 12> node scripts/record-pnpm12-yaml.cjs
+// Usage: PNPM12=<path to the pnpm 12 executable> node scripts/record-pnpm12-yaml.cjs
 'use strict';
 const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
@@ -13,7 +13,7 @@ const path = require('node:path');
 
 const bin = process.env.PNPM12;
 if (!bin) {
-  console.error('нужна переменная PNPM12 — путь к исполняемому pnpm 12');
+  console.error('the PNPM12 variable is required: the path to the pnpm 12 executable');
   process.exit(2);
 }
 const root = path.join(__dirname, '..', 'fixtures', 'yaml-oracle');
@@ -33,7 +33,7 @@ const env = {
 };
 const version = execFileSync(bin, ['--version'], { cwd: work, env, encoding: 'utf8' }).trim();
 if (!/^12\./.test(version)) {
-  console.error(`ожидался pnpm 12, получен ${version}`);
+  console.error(`expected pnpm 12, got ${version}`);
   process.exit(2);
 }
 const project = path.join(work, 'p');
@@ -57,4 +57,4 @@ const cases = inputs.map((text) => {
 });
 fs.writeFileSync(path.join(root, 'pnpm12.json'), `${JSON.stringify({ pnpm: version, cases }, null, 2)}\n`);
 fs.rmSync(work, { recursive: true, force: true });
-console.log(`записано ${cases.length} случаев, pnpm ${version}`);
+console.log(`wrote ${cases.length} cases, pnpm ${version}`);

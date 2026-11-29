@@ -6,20 +6,20 @@ import type { RuleContext } from '../types/rule-context.type';
 import type { RuleOutcome } from '../types/rule-outcome.type';
 
 /**
- * Правило 8. В установленном дереве (по lock-файлу) нет пакетов из перечня
- * `bannedPackages`: ни прямых, ни транзитивных, ни peer, поставленных
- * менеджером сам (pnpm, npm 7+), ни optional, ни под алиасом — судится
- * настоящее имя пакета (`db: npm:x@…` — пакет `x`). Peer, который объявлен и не
- * установлен, в дереве не стоит и нарушением не является. Находка называет
- * цепочки от прямых зависимостей проектов до пакета: что именно убрать.
+ * Rule 8. The installed tree (by the lockfile) has no packages from the
+ * `bannedPackages` list: neither direct, nor transitive, nor peer installed
+ * by the manager itself (pnpm, npm 7+), nor optional, nor under an alias: the
+ * real package name is judged (`db: npm:x@…` is the package `x`). A peer that is declared and not
+ * installed is not in the tree and is not a violation. The finding names the
+ * chains from the direct dependencies of the projects to the package: what exactly to remove.
  *
- * Пустой перечень — правило ничего не запрещает: это решение проекта, а не
- * контроль доступа. Битая запись перечня — отказ настройки (`LoadConfig`).
+ * An empty list means the rule bans nothing: that is a project decision, not
+ * access control. A broken list entry is a configuration refusal (`LoadConfig`).
  */
 export class BannedPackageRule {
   public static readonly id = 'banned-package' as const;
 
-  /** Сколько цепочек называть в находке; остальные — числом. */
+  /** How many chains to name in the finding; the rest as a number. */
   public static readonly CHAINS_SHOWN = 5;
 
   public static run(context: RuleContext): RuleOutcome {
@@ -42,7 +42,7 @@ export class BannedPackageRule {
         path: context.lock.path,
         ...(pkg.line === undefined ? {} : { line: pkg.line }),
         subject: `${pkg.name}@${pkg.version}`,
-        reason: `запрещённый пакет в дереве (${reason}); ${BannedPackageRule.describe(
+        reason: `banned package in the tree (${reason}); ${BannedPackageRule.describe(
           chains.chainsTo(pkg.key),
           byKey,
         )}`,
@@ -56,7 +56,7 @@ export class BannedPackageRule {
     byKey: ReadonlyMap<string, LockedPackage>,
   ): string {
     if (chains.length === 0) {
-      return 'ни одна прямая зависимость к нему по записям lock-файла не ведёт — запись без владельца, пакет всё равно ставится';
+      return 'no direct dependency leads to it by the lockfile entries: an entry without an owner, the package is installed anyway';
     }
     const shown = chains.slice(0, BannedPackageRule.CHAINS_SHOWN).map((chain) => {
       const where = chain.root.importer === '.' ? 'package.json' : `${chain.root.importer}/package.json`;
@@ -67,6 +67,6 @@ export class BannedPackageRule {
       return `${where} ${chain.root.field}.${chain.root.name}: ${steps.join(' → ')}`;
     });
     const rest = chains.length - shown.length;
-    return `цепочки: ${shown.join('; ')}${rest > 0 ? `; и ещё ${rest}` : ''}`;
+    return `chains: ${shown.join('; ')}${rest > 0 ? `; and ${rest} more` : ''}`;
   }
 }

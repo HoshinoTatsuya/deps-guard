@@ -1,7 +1,7 @@
 /**
- * Расстояние Дамерау—Левенштейна в варианте OSA: вставка, удаление, замена и
- * перестановка соседних символов стоят 1 (`lodahs` → `lodash` — один шаг).
- * `limit` — ранний выход: результат больше `limit` возвращается как `limit + 1`.
+ * The Damerau–Levenshtein distance, OSA variant: insertion, deletion, substitution and
+ * transposition of adjacent characters cost 1 (`lodahs` → `lodash` is one step).
+ * `limit` is an early exit: a result larger than `limit` is returned as `limit + 1`.
  */
 export class EditDistance {
   public static between(a: string, b: string, limit: number): number {

@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// Записывает lock-файлы фикстур правила banned-package настоящими менеджерами: npm, pnpm,
-// yarn 1 и yarn 2+ ставят одни и те же синтетические проекты из поддельного реестра на
-// 127.0.0.1 (пакеты собираются здесь же, в памяти), с изолированным HOME и без сети.
-// Результат — fixtures/banned-package/<менеджер>/<случай>/ (package.json и lock-файл).
+// Records the lockfiles of the banned-package rule fixtures with the real managers: npm, pnpm,
+// yarn 1 and yarn 2+ install the same synthetic projects from a fake registry on
+// 127.0.0.1 (the packages are built right here, in memory), with an isolated HOME and without the network.
+// The result is fixtures/banned-package/<manager>/<case>/ (package.json and the lockfile).
 //
-// Использование:
+// Usage:
 //   NPM=<npm> PNPM=<pnpm> YARN1=<yarn 1> YARN_BERRY=<yarn-4.x.cjs> node scripts/record-banned-package-fixtures.cjs
 'use strict';
 const { spawn } = require('node:child_process');
@@ -20,12 +20,12 @@ const REGISTRY = `http://127.0.0.1:${PORT}/`;
 const BINS = { npm: process.env.NPM, pnpm: process.env.PNPM, yarn1: process.env.YARN1, berry: process.env.YARN_BERRY };
 for (const [manager, bin] of Object.entries(BINS)) {
   if (!bin) {
-    console.error(`нужна переменная для ${manager}: NPM, PNPM, YARN1, YARN_BERRY`);
+    console.error(`a variable is required for ${manager}: NPM, PNPM, YARN1, YARN_BERRY`);
     process.exit(2);
   }
 }
 
-/** Пакеты реестра: запрещённый, цепочки к нему всеми путями установки и чистый. */
+/** Registry packages: the banned one, chains to it through every install path, and a clean one. */
 const PACKAGES = [
   { name: 'old-orm', version: '1.0.0' },
   { name: 'orm-adapter', version: '1.0.0', dependencies: { 'old-orm': '^1.0.0' } },
@@ -42,7 +42,7 @@ const PACKAGES = [
   { name: 'clean-lib', version: '1.0.0' },
 ];
 
-/** Проекты: разрешённый (запрещённый пакет только объявлен необязательным peer) и запрещённые. */
+/** Projects: an allowed one (the banned package is only declared as an optional peer) and banned ones. */
 const CASES = {
   allowed: { dependencies: { 'clean-lib': '^1.0.0', 'maybe-orm': '^1.0.0' } },
   direct: { dependencies: { 'old-orm': '^1.0.0' } },
@@ -168,7 +168,7 @@ function run(manager, dir, home) {
     berry: [process.execPath, [BINS.berry, 'install', '--mode=update-lockfile']],
   };
   const [bin, args] = commands[manager];
-  // Асинхронно: поддельный реестр живёт в этом же процессе, синхронный запуск заблокировал бы его.
+  // Asynchronously: the fake registry lives in this same process, a synchronous run would block it.
   return new Promise((resolve, reject) => {
     const child = spawn(bin, args, { cwd: dir, env, stdio: ['ignore', 'pipe', 'pipe'] });
     let output = '';
@@ -185,7 +185,7 @@ function run(manager, dir, home) {
       if (code === 0) {
         resolve();
       } else {
-        reject(new Error(`${manager} в ${dir}: код ${code}\n${output}`));
+        reject(new Error(`${manager} in ${dir}: code ${code}\n${output}`));
       }
     });
   });
@@ -211,7 +211,7 @@ server.listen(PORT, '127.0.0.1', async () => {
             write(path.join(out, file), fs.readFileSync(path.join(dir, file), 'utf8'));
           }
         }
-        console.log(`${manager}/${name}: записан ${LOCKS[manager]}`);
+        console.log(`${manager}/${name}: wrote ${LOCKS[manager]}`);
       }
     }
   } catch (error) {

@@ -1,8 +1,8 @@
-/** Config-зависимость pnpm, как её записал lock-файл (`importers['.'].configDependencies`). */
+/** A pnpm config dependency as the lockfile wrote it (`importers['.'].configDependencies`). */
 export interface LockedConfigDependency {
   readonly specifier: string;
   readonly version?: string;
   readonly line?: number;
-  /** Ключ пакета (`LockedPackage.key`), который ставится по этой зависимости; нет — пакета в дереве нет. */
+  /** The package key (`LockedPackage.key`) installed by this dependency; none means the package is not in the tree. */
   readonly target?: string;
 }

@@ -6,9 +6,9 @@ import type { RuleOutcome } from '../types/rule-outcome.type';
 import { AllowEntries } from './allow-entries';
 
 /**
- * Правило 4. Имя каждого пакета дерева и каждой прямой зависимости (у
- * `npm:`-алиаса — цели) не похоже на популярный пакет ({@link SimilarName}).
- * Законный пакет с похожим именем — запись в `typosquatting.allow` с причиной.
+ * Rule 4. The name of every tree package and every direct dependency (for
+ * an `npm:` alias, the target) does not look like a popular package ({@link SimilarName}).
+ * A legitimate package with a similar name is an entry in `typosquatting.allow` with a reason.
  */
 export class TyposquattingRule {
   public static readonly id = 'typosquatting' as const;
@@ -25,7 +25,7 @@ export class TyposquattingRule {
             rule: 'typosquatting',
             verdict: 'broken',
             path: context.config.typosquatting?.popularFile ?? context.configPath,
-            subject: 'список популярных пакетов',
+            subject: 'popular package list',
             reason: (error as Error).message,
           },
         ],
@@ -36,7 +36,7 @@ export class TyposquattingRule {
     const where = new Map<string, { path: string; line?: number }>();
     for (const manifest of context.manifests) {
       for (const dep of DirectDependencies.of(manifest)) {
-        // Судится настоящий пакет: у `npm:`-алиаса — цель, а не ключ.
+        // The real package is judged: for an `npm:` alias, the target, not the key.
         if (!where.has(dep.target)) {
           where.set(dep.target, {
             path: manifest.path,
@@ -67,7 +67,7 @@ export class TyposquattingRule {
           verdict: 'violation',
           ...place,
           subject: name,
-          reason: `имя похоже на популярный пакет: ${reasons.join('; ')}`,
+          reason: `the name looks like a popular package: ${reasons.join('; ')}`,
         });
       }
     }

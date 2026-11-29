@@ -1,22 +1,22 @@
 import type { LockedPackage } from './locked-package.type';
 
-/** Параметры выгрузки метаданных реестра в кэш. */
+/** Parameters for downloading registry metadata into the cache. */
 export interface FetchMetadataOptions {
-  /** Адрес реестра по умолчанию (`https://registry.npmjs.org/`). */
+  /** The default registry URL (`https://registry.npmjs.org/`). */
   readonly registry: string;
   /**
-   * Реестры scope (`@scope` → адрес), как в `@scope:registry` `.npmrc`: пакет
-   * scope берётся оттуда, а не у одноимённого пакета реестра по умолчанию.
+   * Scope registries (`@scope` → URL), as in `@scope:registry` of `.npmrc`: a scoped
+   * package is taken from there, not from a package with the same name in the default registry.
    */
   readonly scopeRegistries?: Readonly<Record<string, string>>;
   readonly packages: readonly LockedPackage[];
-  /** Потолок одного запроса; по умолчанию 15 с. */
+  /** The ceiling of one request; 15 s by default. */
   readonly timeoutMs?: number;
   /**
-   * Заголовок Authorization (например, `Bearer <токен>`) — только для реестра
-   * по умолчанию: реестрам scope и хостам архивов он не отправляется.
+   * The Authorization header (for example, `Bearer <token>`), only for the default
+   * registry: it is not sent to scope registries and archive hosts.
    */
   readonly authorization?: string;
-  /** Одновременных запросов; по умолчанию 8. */
+  /** Concurrent requests; 8 by default. */
   readonly concurrency?: number;
 }

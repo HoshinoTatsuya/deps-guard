@@ -2,9 +2,9 @@ import { EXIT_CODE } from '../constants/exit-code.constant';
 import type { CheckReport } from '../types/check-report.type';
 
 /**
- * Код выхода по отчёту: нарушения или устаревшие допуски — 1; иначе что-то
- * не проверено или не прочитано — 2; иначе 0 (созревший допуск свежести —
- * предупреждение, кода не меняет). «Не проверено» — не успех.
+ * The exit code by the report: violations or stale allowances give 1; otherwise something
+ * not verified or not read gives 2; otherwise 0 (a matured freshness allowance is a
+ * warning and does not change the code). "Not verified" is not a success.
  */
 export class ExitCodeOf {
   public static report(report: CheckReport): number {

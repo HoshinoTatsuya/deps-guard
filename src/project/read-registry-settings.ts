@@ -5,12 +5,12 @@ import { RcFile } from './rc-file';
 import { YarnrcYml } from './yarnrc-yml';
 
 /**
- * Реестры установки, заданные в проекте: `registry` и `@scope:registry` в
- * `.npmrc` (npm, pnpm, yarn 1) и в `.yarnrc` (yarn 1). Пакет без адреса в
- * lock-файле ставится именно отсюда, а не из `sources.defaultRegistry`.
- * Остальные строки этих файлов (токены) не разбираются. yarn 2+ `.npmrc` и
- * `.yarnrc` не читает: его реестры — `npmRegistryServer` и
- * `npmScopes.<scope>.npmRegistryServer` в `.yarnrc.yml`.
+ * Install registries set in the project: `registry` and `@scope:registry` in
+ * `.npmrc` (npm, pnpm, yarn 1) and in `.yarnrc` (yarn 1). A package without a URL in
+ * the lockfile is installed exactly from here, not from `sources.defaultRegistry`.
+ * The other lines of these files (tokens) are not parsed. yarn 2+ does not read `.npmrc` and
+ * `.yarnrc`: its registries are `npmRegistryServer` and
+ * `npmScopes.<scope>.npmRegistryServer` in `.yarnrc.yml`.
  */
 export class ReadRegistrySettings {
   public static read(root: string, kind: Lockfile['kind']): RegistryDeclaration[] {
@@ -46,7 +46,7 @@ export class ReadRegistrySettings {
       const value = owner[key];
       const line = document?.lineOf(owner as never, key);
       if (typeof value !== 'string' || value.trim() === '') {
-        throw new InputUnreadableError(YarnrcYml.FILE, `${label}: ожидался адрес реестра`, line);
+        throw new InputUnreadableError(YarnrcYml.FILE, `${label}: expected a registry URL`, line);
       }
       found.push({ key: label, scope, value, path: YarnrcYml.FILE, line: line ?? 1 });
     };
@@ -56,7 +56,7 @@ export class ReadRegistrySettings {
       if (typeof scopes !== 'object' || Array.isArray(scopes)) {
         throw new InputUnreadableError(
           YarnrcYml.FILE,
-          'npmScopes: ожидалось отображение',
+          'npmScopes: expected a mapping',
           document?.lineOf(settings, 'npmScopes'),
         );
       }
@@ -64,7 +64,7 @@ export class ReadRegistrySettings {
         if (typeof body !== 'object' || body === null || Array.isArray(body)) {
           throw new InputUnreadableError(
             YarnrcYml.FILE,
-            `npmScopes.${name}: ожидалось отображение`,
+            `npmScopes.${name}: expected a mapping`,
             document?.lineOf(scopes, name),
           );
         }

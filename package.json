@@ -1,6 +1,6 @@
 {
   "name": "@hoshinotatsuya/deps-guard",
-  "version": "0.7.2",
+  "version": "0.8.0",
   "description": "Supply-chain gate for npm dependencies in CI and commit hooks: new dependencies need a reason, install scripts need a decision, packages must come from allowed registries with integrity, plus look-alike names, fresh versions, floating ranges and banned packages in the installed tree.",
   "keywords": [
     "supply-chain",

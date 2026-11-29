@@ -17,14 +17,14 @@ import type { Lockfile } from './types/lockfile.type';
 import type { PackageMetadata } from './types/package-metadata.type';
 import type { ReportFormat } from './types/report-format.type';
 
-/** Программный интерфейс гейта: то же, что делает CLI. */
+/** The programmatic interface of the gate: the same as the CLI does. */
 export class DepsGuard {
-  /** Проверить проект всеми правилами. Не бросает на непрочитанном входе — это вердикт `broken`. */
+  /** Check the project with all rules. Does not throw on an unread input: that is the `broken` verdict. */
   public static check(options: CheckOptions): CheckReport {
     return RunCheck.run(options);
   }
 
-  /** Код выхода по отчёту: 0 — чисто, 1 — нарушения, 2 — не проверено. */
+  /** The exit code by the report: 0 clean, 1 violations, 2 not verified. */
   public static exitCode(report: CheckReport): number {
     return ExitCodeOf.report(report);
   }
@@ -33,12 +33,12 @@ export class DepsGuard {
     return RenderReport.render(format, report);
   }
 
-  /** Разобранный lock-файл проекта (бросает InputUnreadableError). */
+  /** The parsed lockfile of the project (throws InputUnreadableError). */
   public static readLockfile(root: string, path?: string): Lockfile {
     return ReadLockfile.read(root, path);
   }
 
-  /** Текст файла базовой линии для текущих package.json проекта. */
+  /** The baseline file text for the project's current package.json files. */
   public static renderBaseline(root: string, lockfilePath?: string): string {
     const lock = ReadLockfile.read(root, lockfilePath);
     const workspace = lock.kind === 'pnpm' ? PnpmWorkspace.read(root) : undefined;
@@ -53,7 +53,7 @@ export class DepsGuard {
     );
   }
 
-  /** Метаданные реестра для пакетов lock-файла (даты публикации, признак скрипта). */
+  /** Registry metadata for the lockfile packages (publish dates, the script flag). */
   public static fetchMetadata(
     options: FetchMetadataOptions,
   ): Promise<{ metadata: Record<string, PackageMetadata>; errors: string[] }> {

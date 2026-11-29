@@ -3,7 +3,7 @@ import { SpecifierKind } from '../project/specifier-kind';
 import { RuleContextOf } from '../testing/rule-context-of';
 import { FloatingRangeRule } from './floating-range.rule';
 
-const REASON = 'пакет выпускает исправления часто, точная версия устаревает';
+const REASON = 'the package releases fixes often, an exact version gets outdated';
 
 describe('SpecifierKind', () => {
   it.each([
@@ -45,7 +45,7 @@ describe('SpecifierKind', () => {
     ['user/repo#main', 'protocol'],
     ['https://h/x.tgz', 'protocol'],
     ['1.2.3.4', 'unknown'],
-    // Тот же разбор, что у источника: git в любой записи — не диапазон, а не «не разобран».
+    // The same parsing as for the source: git in any form is not a range, rather than "not parsed".
     ['ssh://git@h.example/r.git#main', 'protocol'],
     ['git@h.example:u/r.git', 'protocol'],
     ['gist:abc', 'protocol'],
@@ -66,7 +66,7 @@ describe('FloatingRangeRule', () => {
     devDependencies: { tilde: '~2.0.0', tag: 'latest', allowed: '^3.0.0' },
   });
 
-  it('по умолчанию запрещены все виды во всех полях; допуск снимает; неразобранный — всегда; лишний допуск — устарело', () => {
+  it('by default all kinds in all fields are forbidden; an allowance lifts it; an unparsed one always; an extra allowance is stale', () => {
     const outcome = FloatingRangeRule.run(
       RuleContextOf.make({
         manifests: [manifest],
@@ -83,7 +83,7 @@ describe('FloatingRangeRule', () => {
     expect(outcome.checked).toBe(7);
   });
 
-  it('настройка: только devDependencies и только tag', () => {
+  it('configuration: only devDependencies and only tag', () => {
     const outcome = FloatingRangeRule.run(
       RuleContextOf.make({
         manifests: [manifest],
@@ -93,7 +93,7 @@ describe('FloatingRangeRule', () => {
     expect(outcome.findings.map((finding) => finding.subject)).toEqual(['tag']);
   });
 
-  it('catalog: — диапазон из каталога pnpm-workspace.yaml; записи нет — не разобран', () => {
+  it('catalog: the range from the pnpm-workspace.yaml catalog; no entry means not parsed', () => {
     const workspace = PnpmWorkspace.parse(
       'catalog:\n  pinned: 1.2.3\n  loose: ^1.0.0\ncatalogs:\n  legacy:\n    old: ~0.9.0\n  default:\n    viaDefault: 2.0.0\n',
     );
@@ -115,10 +115,10 @@ describe('FloatingRangeRule', () => {
       }),
     );
     expect(outcome.findings.map((finding) => [finding.subject, finding.reason])).toEqual([
-      ['loose', expect.stringContaining('catalog: «^1.0.0»')],
-      ['old', expect.stringContaining('catalogs.legacy: «~0.9.0»')],
-      ['missing', expect.stringContaining('не разобран')],
-      ['constructor', expect.stringContaining('не разобран')],
+      ['loose', expect.stringContaining('catalog: "^1.0.0"')],
+      ['old', expect.stringContaining('catalogs.legacy: "~0.9.0"')],
+      ['missing', expect.stringContaining('not parsed')],
+      ['constructor', expect.stringContaining('not parsed')],
     ]);
   });
 });

@@ -9,20 +9,20 @@ import type { PackageMetadata } from '../types/package-metadata.type';
 import { RunCheck } from './run-check';
 
 /**
- * yarn.lock форматов 8, 9 и 10: один проект (npm, алиас, `catalog:`, `exec:`
- * с `built: true`, git, `patch:`, link, file, portal, адрес архива,
- * workspace, пакет платформы), записанный настоящим yarn 4.13.0, 4.14.1 и
- * 4.18.1 (fixtures/yarn-berry-project/formats) с поддельным реестром и git на
- * 127.0.0.1. Модель — замер на тех же yarn по маркерам скриптов:
+ * yarn.lock of formats 8, 9 and 10: one project (npm, an alias, `catalog:`, `exec:`
+ * with `built: true`, git, `patch:`, link, file, portal, an archive URL,
+ * workspace, a platform package) written by the real yarn 4.13.0, 4.14.1 and
+ * 4.18.1 (fixtures/yarn-berry-project/formats) with a fake registry and git on
+ * 127.0.0.1. The model is a measurement on the same yarn versions by script markers:
  *
- * - 4.13.0: postinstall обоих пакетов, `exec:` и prepack git выполнены;
- * - 4.14.1 и 4.18.1 без `enableScripts`: postinstall не выполнен, `exec:` —
- *   только с `built: true`, prepack git — выполнен (при любых enableScripts
- *   и dependenciesMeta; git — только из `approvedGitRepositories`).
+ * - 4.13.0: postinstall of both packages, `exec:` and git prepack ran;
+ * - 4.14.1 and 4.18.1 without `enableScripts`: postinstall did not run, `exec:`
+ *   only with `built: true`, git prepack ran (with any enableScripts
+ *   and dependenciesMeta; git only from `approvedGitRepositories`).
  */
 const NOW = new Date('2026-11-17T00:00:00Z');
 const REGISTRY = 'http://127.0.0.1:48721/';
-const REASON = 'проверено вручную: источник и назначение пакета известны';
+const REASON = 'checked by hand: the source and purpose of the package are known';
 const HOOKED: PackageMetadata = {
   time: { '1.0.0': '2020-01-01T00:00:00.000Z' },
   versions: { '1.0.0': { hasInstallScript: true } },
@@ -43,7 +43,7 @@ const METADATA = {
 const FORMATS = ['v8-yarn-4.13.0', 'v9-yarn-4.14.1', 'v10-yarn-4.18.1'] as const;
 type Format = (typeof FORMATS)[number];
 
-describe('RunCheck: yarn.lock форматов 8, 9, 10 (настоящий yarn 4.13.0, 4.14.1, 4.18.1)', () => {
+describe('RunCheck: yarn.lock of formats 8, 9, 10 (real yarn 4.13.0, 4.14.1, 4.18.1)', () => {
   const dirs: string[] = [];
 
   afterEach(() => {
@@ -87,17 +87,14 @@ describe('RunCheck: yarn.lock форматов 8, 9, 10 (настоящий yarn
       .filter((finding) => finding.rule === rule)
       .map((finding) => `${finding.verdict}|${finding.subject}|${finding.path}`);
 
-  it.each(FORMATS)(
-    '%s читается всеми правилами: ни одного «не прочитано», catalog: — не висячая',
-    (format) => {
-      const report = check(project(format));
-      expect(report.findings.filter((finding) => finding.verdict === 'broken')).toEqual([]);
-      expect(of(report, 'lock-mismatch')).toEqual([]);
-      expect(report.rules.find((rule) => rule.rule === 'source')?.checked).toBe(13);
-    },
-  );
+  it.each(FORMATS)('%s is read by all rules: not a single "not read", catalog: is not dangling', (format) => {
+    const report = check(project(format));
+    expect(report.findings.filter((finding) => finding.verdict === 'broken')).toEqual([]);
+    expect(of(report, 'lock-mismatch')).toEqual([]);
+    expect(report.rules.find((rule) => rule.rule === 'source')?.checked).toBe(13);
+  });
 
-  it('формат 8 (yarn 4.13.0): скрипты всех выполняются — hook-a, hook-b, exec: и git без решения, запрет остальных не подтверждён', () => {
+  it("format 8 (yarn 4.13.0): everyone's scripts run; hook-a, hook-b, exec: and git without a decision, forbidding the others is not confirmed", () => {
     expect(of(check(project('v8-yarn-4.13.0')), 'install-script')).toEqual([
       'unverified|installScripts.othersBlockedBy|package.json',
       'violation|gen@1.0.0|yarn.lock',
@@ -108,7 +105,7 @@ describe('RunCheck: yarn.lock форматов 8, 9, 10 (настоящий yarn
   });
 
   it.each(['v9-yarn-4.14.1', 'v10-yarn-4.18.1'] as const)(
-    '%s без enableScripts: остальные запрещены умолчанием; exec: с built: true — решение; prepack git — нарушение',
+    '%s without enableScripts: the others are forbidden by default; exec: with built: true is a decision; git prepack is a violation',
     (format) => {
       expect(of(check(project(format)), 'install-script')).toEqual(['violation|gitprep@1.0.0|yarn.lock']);
       expect(
@@ -117,7 +114,7 @@ describe('RunCheck: yarn.lock форматов 8, 9, 10 (настоящий yarn
     },
   );
 
-  it('формат 10: exec: без built: true не исполняется (yarn отказывает) — не находка; формат 8 — исполняется', () => {
+  it('format 10: exec: without built: true does not run (yarn refuses), not a finding; format 8 runs it', () => {
     const manifest = (format: Format): string => {
       const json = JSON.parse(fixtureText(format, 'package.json'));
       delete json.dependenciesMeta.gen;
@@ -134,7 +131,7 @@ describe('RunCheck: yarn.lock форматов 8, 9, 10 (настоящий yarn
     ).toContain('violation|gen@1.0.0|yarn.lock');
   });
 
-  it('формат 10 с enableScripts: true — скрипты всех: hook-a и hook-b без решения, запрет остальных не подтверждён', () => {
+  it("format 10 with enableScripts: true runs everyone's scripts: hook-a and hook-b without a decision, forbidding the others is not confirmed", () => {
     const report = check(
       project('v10-yarn-4.18.1', {
         '.yarnrc.yml': `${fixtureText('v10-yarn-4.18.1', '.yarnrc.yml')}enableScripts: true\n`,
@@ -148,10 +145,10 @@ describe('RunCheck: yarn.lock форматов 8, 9, 10 (настоящий yarn
     ]);
     expect(
       report.findings.find((finding) => finding.subject === 'installScripts.othersBlockedBy')?.reason,
-    ).toContain('yarn 4.14+ с enableScripts: true');
+    ).toContain('yarn 4.14+ with enableScripts: true');
   });
 
-  it('формат 10 с enableImmutableInstalls: false — формат поколение yarn не доказывает: как формат 8', () => {
+  it('format 10 with enableImmutableInstalls: false: the format does not prove the yarn generation, like format 8', () => {
     const report = check(
       project('v10-yarn-4.18.1', {
         '.yarnrc.yml': `${fixtureText('v10-yarn-4.18.1', '.yarnrc.yml')}enableImmutableInstalls: false\n`,
@@ -169,7 +166,7 @@ describe('RunCheck: yarn.lock форматов 8, 9, 10 (настоящий yarn
     );
   });
 
-  it('git: enableScripts: false и built: false prepack не останавливают — нарушение во всех форматах', () => {
+  it('git: enableScripts: false and built: false do not stop prepack, a violation in all formats', () => {
     for (const format of FORMATS) {
       const json = JSON.parse(fixtureText(format, 'package.json'));
       json.dependenciesMeta.gitprep = { built: false };
@@ -184,25 +181,25 @@ describe('RunCheck: yarn.lock форматов 8, 9, 10 (настоящий yarn
         'violation|gitprep@1.0.0|yarn.lock',
       ]);
       expect(report.findings.find((finding) => finding.subject === 'gitprep@1.0.0')?.reason).toContain(
-        'prepack git-зависимости yarn исполняет при любых enableScripts и dependenciesMeta',
+        'prepack of a git dependency is run by yarn with any enableScripts and dependenciesMeta',
       );
     }
   });
 
-  describe('catalog: (yarn 4.10+, каталог в .yarnrc.yml)', () => {
-    it('диапазон судится по каталогу .yarnrc.yml: «^1.0.0» — плавающий', () => {
+  describe('catalog: (yarn 4.10+, the catalog in .yarnrc.yml)', () => {
+    it('the range is judged by the .yarnrc.yml catalog: "^1.0.0" is floating', () => {
       const report = check(project('v10-yarn-4.18.1'), { floatingRanges: { fields: ['dependencies'] } });
-      // packages/ws объявляет «^1.0.0» напрямую — тоже плавающий.
+      // packages/ws declares "^1.0.0" directly: floating too.
       expect(of(report, 'floating-range')).toEqual([
         'violation|bb-lib|package.json',
         'violation|bb-lib|packages/ws/package.json',
       ]);
       expect(report.findings.find((finding) => finding.rule === 'floating-range')?.reason).toBe(
-        'плавающий диапазон «catalog:» → catalog: «^1.0.0» (caret, dependencies): закрепите точную версию',
+        'floating range "catalog:" → catalog: "^1.0.0" (caret, dependencies): pin an exact version',
       );
     });
 
-    it('записи в каталоге нет — спецификатор не разобран и зависимость висячая', () => {
+    it('no entry in the catalog: the specifier is not parsed and the dependency is dangling', () => {
       const yarnrc = fixtureText('v10-yarn-4.18.1', '.yarnrc.yml').replace(
         'catalog:\n  bb-lib: ^1.0.0\n',
         '',
@@ -212,11 +209,11 @@ describe('RunCheck: yarn.lock форматов 8, 9, 10 (настоящий yarn
       });
       expect(of(report, 'lock-mismatch')).toEqual(['violation|bb-lib|yarn.lock']);
       expect(report.findings.find((finding) => finding.rule === 'floating-range')?.reason).toBe(
-        'спецификатор «catalog:» → в .yarnrc.yml нет catalog.bb-lib не разобран (dependencies)',
+        'specifier "catalog:" → no catalog.bb-lib in .yarnrc.yml not parsed (dependencies)',
       );
     });
 
-    it('каталог указывает на диапазон, которого в yarn.lock нет, — висячая', () => {
+    it('the catalog points to a range yarn.lock does not have: dangling', () => {
       const yarnrc = fixtureText('v10-yarn-4.18.1', '.yarnrc.yml').replace(
         'bb-lib: ^1.0.0',
         'bb-lib: ^2.0.0',
@@ -227,13 +224,13 @@ describe('RunCheck: yarn.lock форматов 8, 9, 10 (настоящий yarn
     });
 
     it.each([
-      ['«^1.0.0» в базе, «catalog:» сейчас', '^1.0.0', 'catalog:'],
-      ['«catalog:» в базе (каталог .yarnrc.yml базы), «^1.0.0» сейчас', 'catalog:', '^1.0.0'],
-    ])('новая зависимость: %s — тот же пакет, не новая', (_name, before, after) => {
+      ['"^1.0.0" in the base, "catalog:" now', '^1.0.0', 'catalog:'],
+      ['"catalog:" in the base (the base .yarnrc.yml catalog), "^1.0.0" now', 'catalog:', '^1.0.0'],
+    ])('new dependency: %s is the same package, not new', (_name, before, after) => {
       const dir = project('v10-yarn-4.18.1');
       const json = JSON.parse(fixtureText('v10-yarn-4.18.1', 'package.json'));
-      // bb-lib в базе держат ещё алиас корня (`npm:bb-lib@1.0.0`) и packages/ws — их убираем, чтобы
-      // пакет держала только проверяемая запись `catalog:`/«^1.0.0».
+      // In the base bb-lib is also held by the root alias (`npm:bb-lib@1.0.0`) and packages/ws: we remove them so that
+      // the package is held only by the checked entry `catalog:`/"^1.0.0".
       const { alias: _alias, ...dependencies } = json.dependencies;
       const manifest = (range: string): string =>
         JSON.stringify({ ...json, dependencies: { ...dependencies, 'bb-lib': range } });
@@ -244,7 +241,7 @@ describe('RunCheck: yarn.lock форматов 8, 9, 10 (настоящий yarn
         'packages/ws/package.json': JSON.stringify(ws),
       });
       GitRepo.init(dir);
-      const base = GitRepo.commitAll(dir, 'база');
+      const base = GitRepo.commitAll(dir, 'base');
       TempDir.write(dir, { 'package.json': manifest(after) });
       const report = RunCheck.run({
         root: dir,

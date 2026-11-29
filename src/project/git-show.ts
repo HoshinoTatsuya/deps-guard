@@ -1,9 +1,9 @@
 import { execFileSync } from 'node:child_process';
 
 /**
- * Файл из git-ревизии. Ревизии нет — ошибка (база не прочитана, это не
- * «новых зависимостей нет»); файла в ревизии нет — `undefined` (проект
- * появился после базы, все его зависимости новые).
+ * A file from a git revision. No revision is an error (the base was not read, that is not
+ * "no new dependencies"); no file in the revision gives `undefined` (the project
+ * appeared after the base, all its dependencies are new).
  */
 export class GitShow {
   private static readonly TIMEOUT_MS = 30_000;
@@ -17,7 +17,7 @@ export class GitShow {
           GitShow.git(root, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]) === undefined
         ) {
           throw new Error(
-            `git-ревизия базы «${ref}» не найдена (в CI нужна глубина клона и fetch базовой ветки)`,
+            `git revision of the base "${ref}" not found (CI needs clone depth and a fetch of the base branch)`,
           );
         }
         verified.add(ref);
@@ -28,20 +28,20 @@ export class GitShow {
       }
       const text = GitShow.git(root, ['show', spec]);
       if (text === undefined) {
-        throw new Error(`git show ${spec} не выполнен`);
+        throw new Error(`git show ${spec} failed`);
       }
       return text;
     };
   }
 
-  /** Файлы ревизии под каталогом проекта (пути — от корня проекта). Ревизии нет — ошибка. */
+  /** Revision files under the project directory (paths from the project root). No revision is an error. */
   public static lister(root: string): (ref: string) => string[] {
     return (ref) => {
       const text = ref.startsWith('-')
         ? undefined
         : GitShow.git(root, ['ls-tree', '-r', '--name-only', '-z', ref]);
       if (text === undefined) {
-        throw new Error(`git ls-tree ${ref} не выполнен (в CI нужна глубина клона и fetch базовой ветки)`);
+        throw new Error(`git ls-tree ${ref} failed (CI needs clone depth and a fetch of the base branch)`);
       }
       return text.split('\0').filter((file) => file !== '');
     };

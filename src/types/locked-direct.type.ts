@@ -1,9 +1,9 @@
-/** Прямая зависимость проекта (importer), как её записал lock-файл. */
+/** A direct dependency of a project (importer) as the lockfile wrote it. */
 export interface LockedDirect {
   readonly field: 'dependencies' | 'devDependencies' | 'optionalDependencies';
   readonly specifier: string;
   readonly version?: string;
   readonly line?: number;
-  /** Ключ пакета (`LockedPackage.key`), который ставится по этой зависимости; нет — пакета в дереве нет. */
+  /** The package key (`LockedPackage.key`) installed by this dependency; none means the package is not in the tree. */
   readonly target?: string;
 }

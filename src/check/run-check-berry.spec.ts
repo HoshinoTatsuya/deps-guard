@@ -13,15 +13,15 @@ import type { PackageMetadata } from '../types/package-metadata.type';
 import { RunCheck } from './run-check';
 
 /**
- * Проекты yarn 2+ (berry): lock-файлы и настройки записаны настоящим yarn
- * 4.0.2 (fixtures/yarn-berry-project) с поддельным реестром на 127.0.0.1.
- * Модель скриптов — замер на том же yarn: по умолчанию выполняются скрипты
- * всех пакетов, `dependenciesMeta.<пакет>.built: false` запрещает,
- * `enableScripts: false` запрещает остальные, а `built: true` разрешает и при
- * нём; `exec:` исполняется всегда.
+ * yarn 2+ (berry) projects: lockfiles and settings written by the real yarn
+ * 4.0.2 (fixtures/yarn-berry-project) with a fake registry on 127.0.0.1.
+ * The script model is a measurement on the same yarn: by default the scripts of
+ * all packages run, `dependenciesMeta.<package>.built: false` forbids,
+ * `enableScripts: false` forbids the others, and `built: true` allows even with
+ * it; `exec:` always runs.
  */
 const NOW = new Date('2026-11-16T00:00:00Z');
-const REASON = 'проверено вручную: источник и назначение пакета известны';
+const REASON = 'checked by hand: the source and purpose of the package are known';
 const REGISTRY = 'http://127.0.0.1:48721/';
 const HOOKED: PackageMetadata = {
   time: { '1.0.0': '2020-01-01T00:00:00.000Z' },
@@ -78,7 +78,7 @@ describe('RunCheck: yarn 2+', () => {
       ...extra,
     });
 
-  it('согласованный проект с настройкой, запрещающей скрипты, — код 0: все правила прочитали berry', () => {
+  it('a consistent project with a configuration forbidding scripts gives code 0: all rules read berry', () => {
     const report = check(project('scripts', { '.yarnrc.yml': yarnrc('enableScripts: false\n') }));
     expect(report.findings).toEqual([]);
     expect(report.rules.find((rule) => rule.rule === 'source')?.checked).toBe(2);
@@ -86,7 +86,7 @@ describe('RunCheck: yarn 2+', () => {
     expect(ExitCodeOf.report(report)).toBe(0);
   });
 
-  it('по умолчанию yarn выполняет скрипты всех: пакет со скриптом без решения — нарушение, запрет остальных — не проверено', () => {
+  it("by default yarn runs everyone's scripts: a package with a script without a decision is a violation, forbidding the others is not verified", () => {
     const report = check(project('scripts'));
     expect(of(report, 'install-script')).toEqual([
       'unverified|installScripts.othersBlockedBy|package.json',
@@ -98,7 +98,7 @@ describe('RunCheck: yarn 2+', () => {
     );
   });
 
-  it('dependenciesMeta built: false — решение; built: true при enableScripts: false — решение', () => {
+  it('dependenciesMeta built: false is a decision; built: true with enableScripts: false is a decision', () => {
     expect(
       of(
         check(
@@ -122,14 +122,14 @@ describe('RunCheck: yarn 2+', () => {
     ).toEqual([]);
   });
 
-  it('ignore-scripts в .npmrc и .yarnrc yarn 2+ не читает — не запрет', () => {
+  it('yarn 2+ does not read ignore-scripts in .npmrc and .yarnrc: not a ban', () => {
     const report = check(
       project('scripts', { '.npmrc': 'ignore-scripts=true\n', '.yarnrc': 'ignore-scripts true\n' }),
     );
     expect(of(report, 'install-script')).toContain('violation|hook-a@1.0.0|yarn.lock');
   });
 
-  it('checksum: префикс чужого cacheKey и checksumBehavior: ignore — нарушения (yarn такой архив не сверяет)', () => {
+  it('checksum: a foreign cacheKey prefix and checksumBehavior: ignore are violations (yarn does not verify such an archive)', () => {
     const lock = readFileSync(join(FIXTURES, 'scripts', 'yarn.lock'), 'utf8').replace(
       'checksum: 1eb',
       'checksum: 9/1eb',
@@ -145,11 +145,11 @@ describe('RunCheck: yarn 2+', () => {
       'violation|hook-a@1.0.0|yarn.lock',
     ]);
     expect(report.findings.find((finding) => finding.subject === 'hook-a@1.0.0')?.reason).toContain(
-      'префиксом «9»',
+      'prefix "9"',
     );
   });
 
-  it('реестр установки — из .yarnrc.yml (вне списка — нарушение); реестр .npmrc yarn 2+ не читает', () => {
+  it('the install registry comes from .yarnrc.yml (outside the list is a violation); yarn 2+ does not read the .npmrc registry', () => {
     const report = check(
       project('scripts', {
         '.yarnrc.yml': 'npmRegistryServer: "https://evil.example/"\nenableScripts: false\n',
@@ -159,7 +159,7 @@ describe('RunCheck: yarn 2+', () => {
     expect(of(report, 'source')).toEqual(['violation|npmRegistryServer|.yarnrc.yml']);
   });
 
-  it('package.json разошёлся с yarn.lock — нарушение согласованности; новая зависимость — new-dependency', () => {
+  it('package.json diverged from yarn.lock: a consistency violation; a new dependency: new-dependency', () => {
     const report = check(
       project('scripts', {
         '.yarnrc.yml': yarnrc('enableScripts: false\n'),
@@ -173,7 +173,7 @@ describe('RunCheck: yarn 2+', () => {
     expect(of(report, 'new-dependency')).toEqual(['violation|fresh|package.json']);
   });
 
-  it('протоколы: exec: — нераспознанный источник и скрипт при любой настройке; файлы и порталы — не реестр; workspace и согласованность — чисто', () => {
+  it('protocols: exec: is an unrecognised source and a script with any setting; files and portals are not a registry; workspace and consistency are clean', () => {
     const report = check(project('protocols'), {
       installScripts: { othersBlockedBy: REASON },
     });
@@ -188,14 +188,14 @@ describe('RunCheck: yarn 2+', () => {
     expect(report.findings.filter((finding) => finding.verdict === 'broken')).toEqual([]);
   });
 
-  describe('.yarnrc.yml: yarnPath, plugins, packageExtensions — относительно базы', () => {
+  describe('.yarnrc.yml: yarnPath, plugins, packageExtensions relative to the base', () => {
     const toolchain = (files: Record<string, string>): { dir: string; base: string } => {
       const dir = project('scripts', {
         '.yarnrc.yml': yarnrc('enableScripts: false\nyarnPath: .yarn/releases/yarn.cjs\n'),
-        '.yarn/releases/yarn.cjs': 'выпуск yarn',
+        '.yarn/releases/yarn.cjs': 'yarn release',
       });
       GitRepo.init(dir);
-      const base = GitRepo.commitAll(dir, 'база');
+      const base = GitRepo.commitAll(dir, 'base');
       TempDir.write(dir, files);
       return { dir, base };
     };
@@ -212,28 +212,28 @@ describe('RunCheck: yarn 2+', () => {
             `${finding.verdict}|${finding.subject.replace(/#sha256=[0-9a-f]{64}$/, '#sha256')}|${finding.path}`,
         );
 
-    it('тот же yarnPath с тем же содержимым — не новый; подменённое содержимое — новая зависимость', () => {
+    it('the same yarnPath with the same contents is not new; replaced contents are a new dependency', () => {
       const same = toolchain({});
       expect(newDeps(same.dir, same.base)).toEqual([]);
-      const changed = toolchain({ '.yarn/releases/yarn.cjs': 'подменённый yarn' });
+      const changed = toolchain({ '.yarn/releases/yarn.cjs': 'replaced yarn' });
       expect(newDeps(changed.dir, changed.base)).toEqual([
         'violation|yarnPath@.yarn/releases/yarn.cjs#sha256|.yarnrc.yml',
       ]);
     });
 
-    it('новый плагин — нарушение, пока не внесён в допуск с причиной (предмет — путь и хэш)', () => {
+    it('a new plugin is a violation until it is added to the allowance with a reason (the identity is the path and the hash)', () => {
       const { dir, base } = toolchain({
         '.yarnrc.yml': yarnrc(
           'enableScripts: false\nyarnPath: .yarn/releases/yarn.cjs\nplugins:\n  - .yarn/plugins/p.cjs\n',
         ),
-        '.yarn/plugins/p.cjs': 'плагин',
+        '.yarn/plugins/p.cjs': 'plugin',
       });
       expect(newDeps(dir, base)).toEqual(['violation|plugin@.yarn/plugins/p.cjs#sha256|.yarnrc.yml']);
-      const subject = `plugin@.yarn/plugins/p.cjs#sha256=${createHash('sha256').update('плагин').digest('hex')}`;
+      const subject = `plugin@.yarn/plugins/p.cjs#sha256=${createHash('sha256').update('plugin').digest('hex')}`;
       expect(newDeps(dir, base, { [subject]: REASON })).toEqual([]);
     });
 
-    it('зависимость, которую добавляет packageExtensions, — новая зависимость; уже прямая в базе — нет', () => {
+    it('a dependency added by packageExtensions is a new dependency; one already direct in the base is not', () => {
       const { dir, base } = toolchain({
         '.yarnrc.yml': yarnrc(
           'enableScripts: false\nyarnPath: .yarn/releases/yarn.cjs\npackageExtensions:\n  "hook-a@*":\n    dependencies:\n      bb-lib: "1.0.0"\n      hook-b: "1.0.0"\n',
@@ -242,12 +242,12 @@ describe('RunCheck: yarn 2+', () => {
       expect(newDeps(dir, base)).toEqual(['violation|bb-lib|.yarnrc.yml']);
     });
 
-    it('файл yarnPath вне репозитория — правило «не прочитано»', () => {
+    it('a yarnPath file outside the repository: the rule is "not read"', () => {
       const { dir, base } = toolchain({ '.yarnrc.yml': yarnrc('yarnPath: ../yarn.cjs\n') });
-      expect(newDeps(dir, base)).toEqual(['broken|вход правила|.yarnrc.yml']);
+      expect(newDeps(dir, base)).toEqual(['broken|rule input|.yarnrc.yml']);
     });
 
-    it('файл базовой линии пишет предметы yarnPath и плагинов: перезаписанная база их не требует', () => {
+    it('the baseline file writes the yarnPath and plugin identities: a rewritten base does not require them', () => {
       const { dir } = toolchain({});
       TempDir.write(dir, { 'base.json': DepsGuard.renderBaseline(dir) });
       expect(JSON.parse(readFileSync(join(dir, 'base.json'), 'utf8')).dependencies).toEqual([
@@ -259,7 +259,7 @@ describe('RunCheck: yarn 2+', () => {
     });
   });
 
-  it('переменные YARN_* в окружении гейта — предупреждение с именами (без значений), код не меняется', () => {
+  it('YARN_* variables in the gate environment give a warning with the names (without values), the code does not change', () => {
     const dir = project('scripts', { '.yarnrc.yml': yarnrc('enableScripts: false\n') });
     const report = RunCheck.run({
       root: dir,
@@ -271,7 +271,7 @@ describe('RunCheck: yarn 2+', () => {
     expect(report.warnings).toEqual([expect.stringContaining('YARN_ENABLE_SCRIPTS, yarn_npm_auth_token')]);
     expect(ExitCodeOf.report(report)).toBe(0);
     const text = RenderReport.render('text', report);
-    expect(text).toContain('ПРЕДУПРЕЖДЕНИЕ: в окружении гейта заданы YARN_ENABLE_SCRIPTS');
+    expect(text).toContain('WARNING: the gate environment sets YARN_ENABLE_SCRIPTS');
     for (const format of ['text', 'json', 'sarif', 'junit'] as const) {
       expect(RenderReport.render(format, report)).not.toContain('npm_SECRET_VALUE');
     }

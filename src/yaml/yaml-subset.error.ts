@@ -1,14 +1,14 @@
 /**
- * Текст вне поддерживаемого подмножества YAML или с нарушенной структурой.
- * Разборщик не угадывает: «не понял» — отказ с номером строки, а не пропуск.
+ * Text outside the supported YAML subset or with a broken structure.
+ * The parser does not guess: "did not understand" is a refusal with a line number, not a skip.
  */
 export class YamlSubsetError extends Error {
   public constructor(
     public readonly line: number,
-    /** Причина без номера строки: вызывающий ставит свой путь и строку. */
+    /** The reason without the line number: the caller sets its own path and line. */
     public readonly detail: string,
   ) {
-    super(`строка ${line}: ${detail}`);
+    super(`line ${line}: ${detail}`);
     this.name = 'YamlSubsetError';
   }
 }

@@ -8,13 +8,13 @@ import type { PackageMetadata } from '../types/package-metadata.type';
 import { RunCheck } from './run-check';
 
 /**
- * Последние версии менеджеров (17.11.2026): lock-файлы записаны настоящими npm
- * 12.2.2, yarn 1.22.22 и pnpm 12.21.0 с реестра npm (fixtures/latest). У pnpm
- * — `packageManager: pnpm@12.21.0` (lock-файл с документом окружения: сам
- * pnpm и 15 его сборок) и `es5-ext` с postinstall; метаданные — выгрузка
- * реестра (`deps-guard metadata`); у npm и yarn — метаданные заданы в спеке
- * (старые даты, без скриптов). Решения pnpm — замер на pnpm 12.21.0
- * (`pnpm permissions`, маркер postinstall).
+ * The latest manager versions (17.11.2026): lockfiles written by the real npm
+ * 12.2.2, yarn 1.22.22 and pnpm 12.21.0 from the npm registry (fixtures/latest). pnpm has
+ * `packageManager: pnpm@12.21.0` (a lockfile with the environment document: pnpm
+ * itself and 15 of its builds) and `es5-ext` with postinstall; the metadata is a download
+ * from the registry (`deps-guard metadata`); for npm and yarn the metadata is set in the spec
+ * (old dates, no scripts). pnpm decisions are a measurement on pnpm 12.21.0
+ * (`pnpm permissions`, a postinstall marker).
  */
 const NOW = new Date('2026-11-17T00:00:00Z');
 const NPMJS = 'https://registry.npmjs.org/';
@@ -27,7 +27,7 @@ const SMALL: Record<string, PackageMetadata> = {
   ms: { time: { '2.1.3': '2020-12-08T13:54:35.223Z' }, versions: { '2.1.3': { hasInstallScript: false } } },
 };
 
-describe('RunCheck: последние версии менеджеров', () => {
+describe('RunCheck: the latest manager versions', () => {
   const dirs: string[] = [];
 
   afterEach(() => {
@@ -58,14 +58,14 @@ describe('RunCheck: последние версии менеджеров', () =>
   const lines = (report: CheckReport): string[] =>
     report.findings.map((finding) => `${finding.rule}|${finding.verdict}|${finding.subject}|${finding.path}`);
 
-  it('npm 12.2.2 (lockfile v3): все правила прочитали, запрет скриптов не подтверждён — единственная находка', () => {
+  it('npm 12.2.2 (lockfile v3): all rules read it, forbidding scripts is not confirmed, the only finding', () => {
     const report = RunCheck.run({ root: project('npm-12.2.2'), config: config(), metadata: SMALL, now: NOW });
     expect(lines(report)).toEqual(['install-script|unverified|installScripts.othersBlockedBy|package.json']);
     expect(report.rules.find((rule) => rule.rule === 'source')?.checked).toBe(2);
     expect(report.rules.find((rule) => rule.rule === 'lock-mismatch')?.checked).toBe(2);
   });
 
-  it('yarn 1.22.22: все правила прочитали; ignore-scripts в .yarnrc — чисто', () => {
+  it('yarn 1.22.22: all rules read it; ignore-scripts in .yarnrc is clean', () => {
     const report = RunCheck.run({
       root: project('yarn-1.22.22', { '.yarnrc': 'ignore-scripts true\n' }),
       config: config(),
@@ -96,30 +96,30 @@ describe('RunCheck: последние версии менеджеров', () =>
         .map((finding) => `${finding.verdict}|${finding.subject}|${finding.reason}`);
     };
 
-    it('allowBuilds: false + permissions.build: true (pnpm: «Granted») — решение; сам pnpm из packageManagerDependencies — не находка', () => {
+    it('allowBuilds: false + permissions.build: true (pnpm: "Granted") is a decision; pnpm itself from packageManagerDependencies is not a finding', () => {
       expect(scripts(readFileSync(join(LATEST, 'pnpm-12.21.0', 'pnpm-workspace.yaml'), 'utf8'))).toEqual([]);
     });
 
-    it('только permissions.build (true или false) — решение, а не «скрипт без решения»', () => {
+    it('only permissions.build (true or false) is a decision, not "a script without a decision"', () => {
       expect(scripts('permissions:\n  es5-ext:\n    build: true\n')).toEqual([]);
       expect(scripts('permissions:\n  es5-ext:\n    build: false\n')).toEqual([]);
     });
 
-    it('без решения — нарушение у es5-ext и только у него (pnpm@12.21.0 и @pnpm/exe.* — самоустановка pnpm)', () => {
+    it('without a decision: a violation for es5-ext and only for it (pnpm@12.21.0 and @pnpm/exe.* are the pnpm self-install)', () => {
       expect(scripts('')).toEqual([
-        'violation|es5-ext@0.10.64|install-скрипт без решения: allowBuilds (true — разрешить, false — запретить) или installScripts.allow с причиной',
+        'violation|es5-ext@0.10.64|install script without a decision: allowBuilds (true to allow, false to forbid) or installScripts.allow with a reason',
       ]);
     });
 
-    it('permissions.build строкой («true», заглушка) — решения нет', () => {
+    it('permissions.build as a string ("true", a placeholder) is no decision', () => {
       expect(scripts('permissions:\n  es5-ext:\n    build: "true"\n')).toEqual([
-        'violation|es5-ext@0.10.64|install-скрипт без решения: allowBuilds (true — разрешить, false — запретить) или installScripts.allow с причиной; не читаются этой версией: pnpm-workspace.yaml: permissions.es5-ext.build = «true» — решения нет (нужно true или false)',
+        'violation|es5-ext@0.10.64|install script without a decision: allowBuilds (true to allow, false to forbid) or installScripts.allow with a reason; not read by this version: pnpm-workspace.yaml: permissions.es5-ext.build = "true" — no decision (true or false is required)',
       ]);
     });
 
-    it('pnpm 12.10 permissions не читает (замер: «not recognized», скрипт не выполнен) — нарушение с названным ключом', () => {
+    it('pnpm 12.10 does not read permissions (measured: "not recognized", the script did not run): a violation naming the key', () => {
       expect(scripts('permissions:\n  es5-ext:\n    build: true\n', 'pnpm@12.10.1')).toEqual([
-        'violation|es5-ext@0.10.64|install-скрипт без решения: allowBuilds (true — разрешить, false — запретить) или installScripts.allow с причиной; не читаются этой версией: pnpm-workspace.yaml: permissions (pnpm 12.10 его не читает — нужен 12.11+)',
+        'violation|es5-ext@0.10.64|install script without a decision: allowBuilds (true to allow, false to forbid) or installScripts.allow with a reason; not read by this version: pnpm-workspace.yaml: permissions (pnpm 12.10 does not read it; 12.11+ is required)',
       ]);
     });
   });

@@ -2,7 +2,7 @@ import { RuleContextOf } from '../testing/rule-context-of';
 import type { PackageMetadata } from '../types/package-metadata.type';
 import { FreshnessRule } from './freshness.rule';
 
-const REASON = 'исправление уязвимости, ждать неделю дороже риска';
+const REASON = 'a vulnerability fix, waiting a week costs more than the risk';
 const DAY = 24 * 60 * 60 * 1000;
 const ago = (days: number): string => new Date(RuleContextOf.NOW.getTime() - days * DAY).toISOString();
 
@@ -10,7 +10,7 @@ const metadata = (entries: Record<string, string>): Map<string, PackageMetadata>
   new Map(Object.entries(entries).map(([name, stamp]) => [name, { time: { '1.0.0': stamp } }]));
 
 describe('FreshnessRule', () => {
-  it('старые — без находок; моложе порога — нарушение; допуск снимает; дата в будущем — нарушение; без даты — не проверено', () => {
+  it('old ones have no findings; younger than the threshold is a violation; an allowance lifts it; a date in the future is a violation; without a date, not verified', () => {
     const outcome = FreshnessRule.run(
       RuleContextOf.make({
         lock: RuleContextOf.lock(
@@ -29,7 +29,7 @@ describe('FreshnessRule', () => {
           fresh: ago(2),
           allowed: ago(1),
           future: ago(-3),
-          baddate: 'вчера',
+          baddate: 'yesterday',
         }),
         config: { freshness: { allow: { 'allowed@1.0.0': REASON } } },
       }),
@@ -37,14 +37,14 @@ describe('FreshnessRule', () => {
     expect(outcome.findings.map((finding) => [finding.verdict, finding.subject])).toEqual([
       ['violation', 'fresh@1.0.0'],
       ['violation', 'future@1.0.0'],
-      ['unverified', '2 версий'],
+      ['unverified', '2 versions'],
     ]);
-    expect(outcome.findings[1]?.reason).toContain('в будущем');
-    expect(outcome.findings[2]?.reason).toContain('baddate@1.0.0 (дата «вчера» не разобрана)');
+    expect(outcome.findings[1]?.reason).toContain('in the future');
+    expect(outcome.findings[2]?.reason).toContain('baddate@1.0.0 (date "yesterday" not parsed)');
     expect(outcome.checked).toBe(6);
   });
 
-  it('граница порога: ровно minAgeDays — можно, на минуту моложе — нельзя', () => {
+  it('the threshold boundary: exactly minAgeDays is allowed, a minute younger is not', () => {
     const run = (stamp: string): number =>
       FreshnessRule.run(
         RuleContextOf.make({
@@ -57,7 +57,7 @@ describe('FreshnessRule', () => {
     expect(run(new Date(RuleContextOf.NOW.getTime() - 3 * DAY + 60_000).toISOString())).toBe(1);
   });
 
-  it('дата в будущем — нарушение даже при допуске версии: кэшу нельзя доверять', () => {
+  it('a date in the future is a violation even with a version allowance: the cache cannot be trusted', () => {
     const outcome = FreshnessRule.run(
       RuleContextOf.make({
         lock: RuleContextOf.lock([RuleContextOf.pkg('future', '1.0.0')]),
@@ -71,7 +71,7 @@ describe('FreshnessRule', () => {
     ]);
   });
 
-  it('по умолчанию порог 7 дней', () => {
+  it('the default threshold is 7 days', () => {
     const run = (days: number): number =>
       FreshnessRule.run(
         RuleContextOf.make({
@@ -82,7 +82,7 @@ describe('FreshnessRule', () => {
     expect([run(6.9), run(7)]).toEqual([1, 0]);
   });
 
-  it('допуск созревшей версии — «созрело» (предупреждение), отсутствующей — устарело', () => {
+  it('an allowance for a matured version is "matured" (a warning), for a missing one stale', () => {
     const outcome = FreshnessRule.run(
       RuleContextOf.make({
         lock: RuleContextOf.lock([RuleContextOf.pkg('p', '1.0.0')]),
@@ -96,7 +96,7 @@ describe('FreshnessRule', () => {
     ]);
   });
 
-  it('допуск версии без даты — «не проверено» одной находкой, а не «устарело»; созревшей — «созрело»', () => {
+  it('an allowance for a version without a date is "not verified" in one finding, not "stale"; for a matured one "matured"', () => {
     const outcome = FreshnessRule.run(
       RuleContextOf.make({
         lock: RuleContextOf.lock([RuleContextOf.pkg('nodate', '1.0.0'), RuleContextOf.pkg('old', '1.0.0')]),
@@ -105,12 +105,12 @@ describe('FreshnessRule', () => {
       }),
     );
     expect(outcome.findings.map((finding) => [finding.verdict, finding.subject])).toEqual([
-      ['unverified', '1 версий'],
+      ['unverified', '1 versions'],
       ['matured', 'freshness.allow["old@1.0.0"]'],
     ]);
   });
 
-  it('версия с именем свойства Object.prototype — нет даты, а не функция вместо даты', () => {
+  it('a version named like an Object.prototype property has no date, not a function instead of a date', () => {
     const outcome = FreshnessRule.run(
       RuleContextOf.make({
         lock: RuleContextOf.lock([RuleContextOf.pkg('odd', 'constructor')]),

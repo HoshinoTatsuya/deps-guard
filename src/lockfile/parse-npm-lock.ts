@@ -9,14 +9,14 @@ import { valueText } from '../value-text';
 import { PackageOrigin } from './package-origin';
 
 /**
- * package-lock.json (и npm-shrinkwrap.json) версий 2 и 3: раздел `packages`.
- * Версия 1 (npm 6) — отказ: в ней нет плоского списка и признака скриптов.
- * npm записывает `hasInstallScript` у каждого пакета со скриптом, поэтому его
- * отсутствие здесь означает «скрипта нет», а не «неизвестно».
+ * package-lock.json (and npm-shrinkwrap.json) versions 2 and 3: the `packages` section.
+ * Version 1 (npm 6) is refused: it has no flat list and no script flag.
+ * npm writes `hasInstallScript` for every package with a script, so its
+ * absence here means "no script", not "unknown".
  *
- * Пакеты из `bundleDependencies` (`inBundle: true`) приезжают внутри архива
- * родителя, но npm выполняет их install-скрипты: они в дереве, с источником
- * `bundled` (адрес и integrity — у родителя).
+ * Packages from `bundleDependencies` (`inBundle: true`) arrive inside the archive of the
+ * parent, but npm runs their install scripts: they are in the tree, with the source
+ * `bundled` (the URL and integrity belong to the parent).
  */
 export class ParseNpmLock {
   public static parse(text: string, path: string): Lockfile {
@@ -24,25 +24,25 @@ export class ParseNpmLock {
     try {
       root = JSON.parse(text.replace(/^\uFEFF/, ''));
     } catch (error) {
-      throw new InputUnreadableError(path, `не JSON: ${(error as Error).message}`);
+      throw new InputUnreadableError(path, `not JSON: ${(error as Error).message}`);
     }
     const lock = root as { lockfileVersion?: unknown; packages?: unknown };
     if (lock.lockfileVersion !== 2 && lock.lockfileVersion !== 3) {
       throw new InputUnreadableError(
         path,
-        `lockfileVersion ${valueText(lock.lockfileVersion)} не поддерживается (поддержаны 2 и 3, npm 7+)`,
+        `lockfileVersion ${valueText(lock.lockfileVersion)} is not supported (2 and 3 are supported, npm 7+)`,
       );
     }
     if (typeof lock.packages !== 'object' || lock.packages === null || Array.isArray(lock.packages)) {
-      throw new InputUnreadableError(path, 'нет раздела packages');
+      throw new InputUnreadableError(path, 'no packages section');
     }
     const lines = ParseNpmLock.keyLines(text);
     const entries = lock.packages as Record<string, unknown>;
-    // Проекты workspace — каталоги под шаблонами `workspaces` корневой записи
-    // (npm 7+ переносит их туда из package.json). Прочие записи вне
-    // node_modules — цели `file:`/`link:`-ссылок (`vendor/lib`, `../shared`):
-    // пакет уже представлен записью-ссылкой, а проектом репозитория он не
-    // является — его package.json не читается как проект.
+    // Workspace projects are directories under the `workspaces` patterns of the root entry
+    // (npm 7+ moves them there from package.json). Other entries outside
+    // node_modules are targets of `file:`/`link:` links (`vendor/lib`, `../shared`):
+    // the package is already represented by a link entry, and it is not a project of the
+    // repository: its package.json is not read as a project.
     const rootEntry = entries[''];
     const patterns = WorkspaceDirs.patterns(
       'npm',
@@ -54,7 +54,7 @@ export class ParseNpmLock {
     const importers: Record<string, Record<string, LockedDirect>> = Object.create(null);
     for (const [key, raw] of Object.entries(entries)) {
       if (typeof raw !== 'object' || raw === null) {
-        throw new InputUnreadableError(path, `запись «${key}»: ожидался объект`, lines.get(key));
+        throw new InputUnreadableError(path, `entry "${key}": expected an object`, lines.get(key));
       }
       const entry = raw as Record<string, unknown>;
       const line = lines.get(key);
@@ -78,7 +78,7 @@ export class ParseNpmLock {
         continue;
       }
       if (typeof entry.version !== 'string') {
-        throw new InputUnreadableError(path, `запись «${key}»: нет version`, line);
+        throw new InputUnreadableError(path, `entry "${key}": no version`, line);
       }
       packages.push({
         name,
@@ -103,13 +103,13 @@ export class ParseNpmLock {
   }
 
   /**
-   * Рёбра дерева по правилу поиска node: зависимость записи `a/node_modules/b`
-   * ищется в `a/node_modules/b/node_modules/<имя>`, затем выше по каталогам до
-   * корня. Зависимости пакета — `dependencies`, `optionalDependencies` и
-   * `peerDependencies`, если peer в дереве есть (npm 7+ ставит обязательный
-   * peer сам); не найденный (объявленный и не установленный) — не ребро.
-   * Ссылка (`link: true`) ведёт к зависимостям своей цели. Прямые зависимости
-   * проектов получают `target` — ключ записи, к которой разрешились.
+   * Tree edges by the node lookup rule: a dependency of entry `a/node_modules/b`
+   * is looked up in `a/node_modules/b/node_modules/<name>`, then up the directories to
+   * the root. The package dependencies are `dependencies`, `optionalDependencies` and
+   * `peerDependencies` if the peer is in the tree (npm 7+ installs a required
+   * peer itself); one not found (declared and not installed) is not an edge.
+   * A link (`link: true`) leads to the dependencies of its target. Direct dependencies
+   * of projects get `target`, the key of the entry they resolved to.
    */
   private static link(
     packages: LockedPackage[],
@@ -169,15 +169,15 @@ export class ParseNpmLock {
     });
   }
 
-  /** Родительский каталог пути вне node_modules (`packages/a` → `packages`, `a` → корень). */
+  /** The parent directory of a path outside node_modules (`packages/a` → `packages`, `a` → the root). */
   private static parentDir(dir: string): string {
     const at = dir.lastIndexOf('/');
     return at >= 0 ? dir.slice(0, at) : '';
   }
 
   /**
-   * Прямая зависимость проекта, у которой нет записи `node_modules/<имя>` ни
-   * в каталоге проекта, ни в корне: npm её не поставит, а правила её не видят.
+   * A direct dependency of a project that has no `node_modules/<name>` entry either
+   * in the project directory or in the root: npm will not install it, and the rules do not see it.
    */
   private static dangling(
     importers: Readonly<Record<string, Readonly<Record<string, LockedDirect>>>>,
@@ -222,7 +222,7 @@ export class ParseNpmLock {
     return directs;
   }
 
-  /** Строка ключа записи раздела packages (npm пишет их с отступом 4). */
+  /** The line of an entry key of the packages section (npm writes them with an indent of 4). */
   private static keyLines(text: string): Map<string, number> {
     const lines = new Map<string, number>();
     text.split(/\r?\n/).forEach((line, index) => {

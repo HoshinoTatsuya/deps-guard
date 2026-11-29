@@ -1,6 +1,6 @@
 import type { YamlObject } from './yaml-object.type';
 
-/** Каталоги версий менеджера: настройки с ключами `catalog`/`catalogs` и файл, где они записаны. */
+/** The manager's version catalogs: settings with the `catalog`/`catalogs` keys and the file they are written in. */
 export interface VersionCatalogs {
   readonly settings: YamlObject;
   readonly file: string;

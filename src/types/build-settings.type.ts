@@ -1,38 +1,38 @@
 import type { Lockfile } from './lockfile.type';
 
-/** Решения менеджера пакетов о install-скриптах зависимостей — те, что эта версия менеджера читает. */
+/** The package manager's decisions on the install scripts of dependencies: those this manager version reads. */
 export interface BuildSettings {
   readonly manager: Lockfile['kind'];
-  /** Мажорная версия pnpm из `packageManager` или `devEngines.packageManager`; `undefined` — не зафиксирована. */
+  /** The pnpm major version from `packageManager` or `devEngines.packageManager`; `undefined` means not pinned. */
   readonly pnpmMajor?: number;
-  /** Версия pnpm `X.Y` (нижняя граница закрепления); `undefined` — не зафиксирована. */
+  /** The pnpm version `X.Y` (the lower bound of the pin); `undefined` means not pinned. */
   readonly pnpmVersion?: string;
   /**
-   * yarn 2+: `exec:` подчиняется настройке скриптов (yarn 4.14+: исполняется,
-   * только если скрипты разрешены — `enableScripts` или `built: true`); иначе
-   * `exec:` исполняется при любых настройках.
+   * yarn 2+: `exec:` obeys the script setting (yarn 4.14+: runs
+   * only if scripts are allowed, `enableScripts` or `built: true`); otherwise
+   * `exec:` runs with any settings.
    */
   readonly execGated?: boolean;
   /**
-   * yarn 2+: скрипты остальных запрещены не записью `enableScripts: false`, а
-   * умолчанием yarn 4.14+ (yarn.lock формата 9+) — для подсказки в находках.
+   * yarn 2+: the scripts of the others are forbidden not by an `enableScripts: false` entry but
+   * by the yarn 4.14+ default (yarn.lock of format 9+): for the hint in findings.
    */
   readonly blockedByDefault?: boolean;
-  /** Разрешённые: имя или `имя@версия` (allowBuilds: true, onlyBuiltDependencies). */
+  /** Allowed: a name or `name@version` (allowBuilds: true, onlyBuiltDependencies). */
   readonly allow: ReadonlySet<string>;
-  /** Явно запрещённые (allowBuilds: false, ignored-/neverBuiltDependencies). */
+  /** Explicitly forbidden (allowBuilds: false, ignored-/neverBuiltDependencies). */
   readonly deny: ReadonlySet<string>;
   /**
-   * Задан ли onlyBuiltDependencies: у pnpm < 10 только он запрещает остальные
-   * (allowBuilds эти версии не знают).
+   * Whether onlyBuiltDependencies is set: for pnpm < 10 only it forbids the others
+   * (these versions do not know allowBuilds).
    */
   readonly hasOnlyBuiltDependencies: boolean;
   /** dangerouslyAllowAllBuilds: true. */
   readonly allowAll: boolean;
-  /** Менеджер не выполняет ни одного скрипта зависимостей (ignore-scripts / ignoreScripts). */
+  /** The manager runs no dependency scripts at all (ignore-scripts / ignoreScripts). */
   readonly ignoreScripts: boolean;
-  /** Файлы, из которых прочитаны решения (для пути находки). */
+  /** Files the decisions were read from (for the finding path). */
   readonly sources: readonly string[];
-  /** Заданные ключи, которые эта версия менеджера НЕ читает: `файл: ключ` (для подсказки в находке). */
+  /** Set keys this manager version does NOT read: `file: key` (for the hint in the finding). */
   readonly unread: readonly string[];
 }

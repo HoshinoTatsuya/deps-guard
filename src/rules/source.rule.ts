@@ -12,23 +12,23 @@ import { valueText } from '../value-text';
 import { AllowEntries } from './allow-entries';
 
 /**
- * Правило 3. Каждый пакет — из разрешённого реестра (`sources.registries`,
- * сравнение по схеме, хосту, порту и префиксу пути) и с integrity, в котором
- * есть хотя бы один корректный токен sha256/384/512 (base64 ровно длины
- * хэша: `sha512-` без хэша npm не сверяет вовсе). git-, file-, directory-,
- * http-вне-реестра и ссылки за пределы репозитория — нарушение без записи
- * в `sources.allow`; запись — `имя@источник` ({@link SourceRule.subjectOf}): допуск
- * по одному имени пропустил бы под тем же именем любой другой адрес. git — ещё
- * и только закреплённый коммитом. Допуск источника integrity не отменяет.
- * Пакет из `bundleDependencies` приезжает в архиве родителя и судится вместе
- * с ним.
+ * Rule 3. Every package comes from an allowed registry (`sources.registries`,
+ * compared by scheme, host, port and path prefix) and with integrity that
+ * has at least one valid sha256/384/512 token (base64 of exactly the hash
+ * length: npm does not verify `sha512-` without a hash at all). git, file, directory,
+ * http outside a registry and links outside the repository are a violation without an entry
+ * in `sources.allow`; the entry is `name@source` ({@link SourceRule.subjectOf}): an allowance
+ * by the name alone would let any other URL through under the same name. git, in addition,
+ * only pinned by a commit. A source allowance does not cancel integrity.
+ * A package from `bundleDependencies` arrives in the parent's archive and is judged together
+ * with it.
  *
- * Пакет без адреса в lock-файле (pnpm v9 так пишет реестр по умолчанию)
- * ставится из реестра установки: `registry`/`@scope:registry` в `.npmrc`
- * (у yarn ещё `.yarnrc`) проекта, а если там не задан — из окружения CI,
- * которое гейт знает только из `sources.defaultRegistry`. Реестр `.npmrc` вне
- * `sources.registries` — нарушение; значение из переменной окружения и
- * отсутствие обоих — «не проверено».
+ * A package without a URL in the lockfile (that is how pnpm v9 writes the default registry)
+ * is installed from the install registry: `registry`/`@scope:registry` in the project
+ * `.npmrc` (for yarn also `.yarnrc`), and if it is not set there, from the CI environment,
+ * which the gate knows only from `sources.defaultRegistry`. A `.npmrc` registry outside
+ * `sources.registries` is a violation; a value from an environment variable and
+ * the absence of both are "not verified".
  */
 export class SourceRule {
   public static readonly id = 'source' as const;
@@ -56,7 +56,7 @@ export class SourceRule {
         verdict: 'violation',
         path: context.configPath,
         subject: 'sources.defaultRegistry',
-        reason: `реестр по умолчанию ${defaultRegistry} не входит в sources.registries`,
+        reason: `the default registry ${defaultRegistry} is not in sources.registries`,
       });
     }
     const declared = ReadRegistrySettings.read(context.root, context.lock.kind);
@@ -82,7 +82,7 @@ export class SourceRule {
           if (!allowed) {
             violation(
               pkg,
-              `архив не из разрешённого реестра: ${SourceRule.display(url ?? '')}; допуск — sources.allow["${subject}"]`,
+              `archive not from an allowed registry: ${SourceRule.display(url ?? '')}; the allowance is sources.allow["${subject}"]`,
             );
           }
         }
@@ -91,7 +91,10 @@ export class SourceRule {
         if (target === '..' || target.startsWith('../') || PackageOrigin.isAbsolute(url ?? '')) {
           nonRegistry.add(subject);
           if (!allowed) {
-            violation(pkg, `ссылка за пределы репозитория: ${url}; допуск — sources.allow["${subject}"]`);
+            violation(
+              pkg,
+              `link outside the repository: ${url}; the allowance is sources.allow["${subject}"]`,
+            );
           }
         }
       } else if (kind !== 'bundled') {
@@ -99,10 +102,10 @@ export class SourceRule {
         if (!allowed) {
           violation(
             pkg,
-            `источник ${kind}${url ? ` (${SourceRule.display(url)})` : ''} — не реестр; нужна запись sources.allow["${subject}"] с причиной`,
+            `source ${kind}${url ? ` (${SourceRule.display(url)})` : ''} — not a registry; a sources.allow["${subject}"] entry with a reason is required`,
           );
         } else if (kind === 'git' && !/^[0-9a-f]{40}$/.test(pkg.source.commit ?? '')) {
-          violation(pkg, 'git-зависимость не закреплена коммитом (40 hex)');
+          violation(pkg, 'git dependency is not pinned by a commit (40 hex)');
         }
       }
       if (kind === 'registry-default' || kind === 'tarball' || kind === 'file') {
@@ -120,8 +123,8 @@ export class SourceRule {
         rule: 'source',
         verdict: 'unverified',
         path: context.lock.path,
-        subject: `${implicit.length} пакетов`,
-        reason: `пакеты без адреса в lock-файле ставятся из реестра установки, а он не задан ни в .npmrc проекта, ни в sources.defaultRegistry: ${implicit.slice(0, 5).join(', ')}${implicit.length > 5 ? ' …' : ''}`,
+        subject: `${implicit.length} packages`,
+        reason: `packages without a URL in the lockfile are installed from the install registry, and it is set neither in the project .npmrc nor in sources.defaultRegistry: ${implicit.slice(0, 5).join(', ')}${implicit.length > 5 ? ' …' : ''}`,
       });
     }
     findings.push(
@@ -133,10 +136,10 @@ export class SourceRule {
   }
 
   /**
-   * Предмет допуска источника: `имя@источник` — git без коммита (смена
-   * коммита — тот же источник), архив по адресу, `file:` архива или каталога,
-   * `link:` цели ссылки. Учётка из адреса в предмет не входит: предмет
-   * печатается в отчёте и пишется в deps-guard.json.
+   * The identity of a source allowance: `name@source`, git without the commit (a change of the
+   * commit is the same source), an archive by URL, `file:` of an archive or a directory,
+   * `link:` of the link target. Credentials from the URL are not part of the identity: the identity
+   * is printed in the report and written into deps-guard.json.
    */
   public static subjectOf(pkg: LockedPackage): string {
     const { kind, url } = pkg.source;
@@ -150,10 +153,10 @@ export class SourceRule {
   }
 
   /**
-   * Адрес под одним из реестров: та же схема, хост (точка в конце имени хоста
-   * не в счёт) и порт, путь — с префиксом пути реестра, без учётки. Путь с
-   * закодированным `/` или `\` (`..%2f`) — не под реестром: сервер или прокси
-   * может раскодировать его в переход выше префикса.
+   * A URL under one of the registries: the same scheme, host (a dot at the end of the host name
+   * does not count) and port, the path with the registry path prefix, without credentials. A path with
+   * an encoded `/` or `\` (`..%2f`) is not under the registry: a server or a proxy
+   * can decode it into a step above the prefix.
    */
   public static inRegistries(url: string, registries: readonly URL[]): boolean {
     if (!URL.canParse(url)) {
@@ -179,7 +182,7 @@ export class SourceRule {
     return `${url.hostname.replace(/\.$/, '')}:${url.port}`;
   }
 
-  /** Реестры `.npmrc`/`.yarnrc` проекта: вне списка — нарушение; из переменной окружения — не проверено. */
+  /** Project `.npmrc`/`.yarnrc` registries: outside the list is a violation; from an environment variable, not verified. */
   private static declarationFindings(
     declared: readonly RegistryDeclaration[],
     registries: readonly URL[],
@@ -191,7 +194,7 @@ export class SourceRule {
           {
             ...place,
             verdict: 'unverified',
-            reason: `реестр установки берётся из переменной окружения (${entry.value}): гейт его не видит`,
+            reason: `the install registry is taken from an environment variable (${entry.value}): the gate does not see it`,
           },
         ];
       }
@@ -201,7 +204,7 @@ export class SourceRule {
             {
               ...place,
               verdict: 'violation',
-              reason: `реестр установки ${SourceRule.display(entry.value)} не входит в sources.registries: пакеты без адреса в lock-файле ставятся из него`,
+              reason: `the install registry ${SourceRule.display(entry.value)} is not in sources.registries: packages without a URL in the lockfile are installed from it`,
             },
           ];
     });
@@ -212,7 +215,7 @@ export class SourceRule {
       return url;
     }
     const parsed = new URL(url);
-    // У ssh/git пользователь (`git@`) — часть адреса, а не учётка; учётка бывает у http(s).
+    // For ssh/git the user (`git@`) is part of the address, not credentials; credentials occur in http(s).
     if (!/^https?:$/i.test(parsed.protocol) || (parsed.username === '' && parsed.password === '')) {
       return url;
     }
@@ -221,7 +224,7 @@ export class SourceRule {
     return parsed.toString();
   }
 
-  /** Адрес для сообщения — без учётки (в `.npmrc` она бывает прямо в адресе). */
+  /** The URL for a message, without credentials (in `.npmrc` they may be right in the URL). */
   private static display(url: string): string {
     if (!URL.canParse(url)) {
       return url;
@@ -230,16 +233,16 @@ export class SourceRule {
     if (parsed.username !== '' || parsed.password !== '') {
       parsed.username = '';
       parsed.password = '';
-      return `${parsed.toString()} (учётка в адресе скрыта)`;
+      return `${parsed.toString()} (credentials in the URL hidden)`;
     }
     return url;
   }
 
   /**
-   * integrity — список токенов SRI `алгоритм-base64[?опции]`. Засчитывается
-   * токен sha256/384/512 с корректным base64 ровно длины хэша (32/48/64 байта):
-   * токен без хэша или с обрезанным хэшем менеджер отбрасывает и ставит архив
-   * без сверки.
+   * integrity is a list of SRI tokens `algorithm-base64[?options]`. What counts is a
+   * sha256/384/512 token with valid base64 of exactly the hash length (32/48/64 bytes):
+   * a token without a hash or with a truncated hash is dropped by the manager, which installs the archive
+   * without verification.
    */
   private static integrityProblem(integrity: string | undefined): string | undefined {
     const tokens = (integrity ?? '')
@@ -247,22 +250,22 @@ export class SourceRule {
       .split(/\s+/)
       .filter((token) => token !== '');
     if (tokens.length === 0) {
-      return 'нет integrity: содержимое архива не сверяется с записанным хэшем';
+      return 'no integrity: the archive contents are not verified against a recorded hash';
     }
     if (tokens.some((token) => SourceRule.isStrongToken(token))) {
       return undefined;
     }
     const algorithms = tokens.map((token) => token.split('-')[0]);
     return algorithms.some((algorithm) => algorithm !== undefined && algorithm in SourceRule.DIGEST_BYTES)
-      ? `integrity без корректного хэша sha256/384/512 («${tokens.join(' ').slice(0, 60)}»): менеджер такой токен отбрасывает и не сверяет архив`
-      : `integrity только ${algorithms.join(', ')}: слабый хэш (нужен sha512)`;
+      ? `integrity without a valid sha256/384/512 hash ("${tokens.join(' ').slice(0, 60)}"): the manager drops such a token and does not verify the archive`
+      : `integrity only ${algorithms.join(', ')}: a weak hash (sha512 is required)`;
   }
 
   /**
-   * checksum yarn 2+: sha512 архива в кэше (128 hex), у yarn 4.1+ — с
-   * префиксом `cacheKey/`. Префикс не текущего `__metadata.cacheKey` yarn не
-   * сверяет вовсе (замер на yarn 4.0.2: подменённый хэш с префиксом `9/` —
-   * установка прошла), поэтому такой checksum — нет checksum.
+   * yarn 2+ checksum: the sha512 of the archive in the cache (128 hex), in yarn 4.1+ with the
+   * `cacheKey/` prefix. yarn does not verify a prefix other than the current `__metadata.cacheKey`
+   * at all (measured on yarn 4.0.2: a replaced hash with the `9/` prefix,
+   * the install succeeded), so such a checksum is no checksum.
    */
   private static checksumProblem(
     checksum: string | undefined,
@@ -271,20 +274,20 @@ export class SourceRule {
   ): string | undefined {
     if (checksum === undefined || checksum.trim() === '') {
       return conditions === undefined
-        ? 'нет checksum: yarn не сверяет архив с записанным хэшем'
-        : `нет checksum у пакета платформы (${conditions}): на подходящей платформе yarn ставит его без сверки — добавьте платформу в supportedArchitectures .yarnrc.yml и переустановите`;
+        ? 'no checksum: yarn does not verify the archive against a recorded hash'
+        : `no checksum for a platform package (${conditions}): on a matching platform yarn installs it without verification; add the platform to supportedArchitectures in .yarnrc.yml and reinstall`;
     }
     const match = /^(?:([^/\s]+)\/)?([0-9a-f]{128})$/.exec(checksum.trim());
     if (match === null) {
-      return `checksum «${checksum.slice(0, 40)}» — не sha512 (128 hex)`;
+      return `checksum "${checksum.slice(0, 40)}" is not sha512 (128 hex)`;
     }
     if (match[1] !== undefined && match[1] !== cacheKey) {
-      return `checksum с префиксом «${match[1]}» при __metadata.cacheKey «${cacheKey ?? ''}»: yarn такой checksum не сверяет`;
+      return `checksum with the prefix "${match[1]}" while __metadata.cacheKey is "${cacheKey ?? ''}": yarn does not verify such a checksum`;
     }
     return undefined;
   }
 
-  /** `checksumBehavior` в .yarnrc.yml не `throw` — yarn ставит архив и при несовпадении хэша. */
+  /** `checksumBehavior` in .yarnrc.yml is not `throw`: yarn installs the archive even on a hash mismatch. */
   private static checksumBehavior(root: string): Finding[] {
     const document = YarnrcYml.read(root);
     const settings = YarnrcYml.settings(document);
@@ -299,7 +302,7 @@ export class SourceRule {
         path: YarnrcYml.FILE,
         ...(line === undefined ? {} : { line }),
         subject: 'checksumBehavior',
-        reason: `checksumBehavior: ${valueText(settings.checksumBehavior)} — yarn не останавливает установку при несовпадении checksum (нужно throw или без ключа)`,
+        reason: `checksumBehavior: ${valueText(settings.checksumBehavior)} — yarn does not stop the install on a checksum mismatch (throw or no key is required)`,
       },
     ];
   }

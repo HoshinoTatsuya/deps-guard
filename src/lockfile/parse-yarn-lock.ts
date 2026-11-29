@@ -4,23 +4,26 @@ import type { Lockfile } from '../types/lockfile.type';
 import { PackageOrigin } from './package-origin';
 
 /**
- * yarn.lock версии 1 (yarn classic). Формат yarn 2+ (`__metadata`) — отказ.
- * yarn не хранит ни прямых зависимостей проекта, ни признака install-скрипта:
- * сверка с package.json идёт по селекторам `имя@спецификатор`, скрипты — из
- * метаданных реестра.
+ * yarn.lock version 1 (yarn classic). The yarn 2+ format (`__metadata`) is refused.
+ * yarn stores neither the direct dependencies of a project nor the install script flag:
+ * the comparison with package.json goes by `name@specifier` selectors, scripts come from
+ * the registry metadata.
  *
- * Имя пакета — настоящее, а не ключ алиаса (`"lodash@npm:lodahs@1.0.0"` —
- * пакет `lodahs`); запись без `resolved` (так yarn пишет `file:` и `link:`)
- * судится по спецификатору, а не считается реестровой.
+ * The package name is the real one, not the alias key (`"lodash@npm:lodahs@1.0.0"` is
+ * the package `lodahs`); an entry without `resolved` (that is how yarn writes `file:` and `link:`)
+ * is judged by the specifier and not counted as a registry one.
  */
 export class ParseYarnLock {
   public static parse(text: string, path: string): Lockfile {
     const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/);
     if (/^__metadata:/m.test(text)) {
-      throw new InputUnreadableError(path, 'yarn.lock формата yarn 2+ не поддерживается (поддержан yarn v1)');
+      throw new InputUnreadableError(
+        path,
+        'yarn.lock of the yarn 2+ format is not supported (yarn v1 is supported)',
+      );
     }
     if (!lines.some((line) => /^# yarn lockfile v1\s*$/.test(line))) {
-      throw new InputUnreadableError(path, 'нет заголовка «# yarn lockfile v1»');
+      throw new InputUnreadableError(path, 'no "# yarn lockfile v1" header');
     }
     const packages: LockedPackage[] = [];
     const selectors = new Set<string>();
@@ -43,13 +46,13 @@ export class ParseYarnLock {
       const target = PackageOrigin.ofSelector(first);
       const version = current.fields.get('version');
       if (target === undefined || version === undefined) {
-        throw new InputUnreadableError(path, `запись «${first}»: нет имени или version`, current.line);
+        throw new InputUnreadableError(path, `entry "${first}": no name or version`, current.line);
       }
       for (const selector of current.selectors.slice(1)) {
         if (PackageOrigin.ofSelector(selector)?.name !== target.name) {
           throw new InputUnreadableError(
             path,
-            `запись «${first}»: селектор «${selector}» другого пакета в той же записи`,
+            `entry "${first}": selector "${selector}" of another package in the same entry`,
             current.line,
           );
         }
@@ -82,7 +85,7 @@ export class ParseYarnLock {
       if (!line.startsWith(' ')) {
         flush();
         if (!line.endsWith(':')) {
-          throw new InputUnreadableError(path, 'ожидалась строка селекторов, оканчивающаяся «:»', no);
+          throw new InputUnreadableError(path, 'expected a selector line ending with ":"', no);
         }
         const list = line
           .slice(0, -1)
@@ -95,26 +98,26 @@ export class ParseYarnLock {
         return;
       }
       if (!current) {
-        throw new InputUnreadableError(path, 'поле вне записи', no);
+        throw new InputUnreadableError(path, 'field outside an entry', no);
       }
       const field = /^ {2}([A-Za-z]+)(?: (.+)|:)$/.exec(line);
       if (field?.[1] !== undefined) {
         current.block = field[2] === undefined ? field[1] : undefined;
         if (field[2] !== undefined) {
           if (current.fields.has(field[1])) {
-            throw new InputUnreadableError(path, `поле «${field[1]}» повторено`, no);
+            throw new InputUnreadableError(path, `field "${field[1]}" repeated`, no);
           }
           current.fields.set(field[1], ParseYarnLock.unquote(field[2], path, no));
         }
         return;
       }
       if (!/^ {4,}\S/.test(line)) {
-        throw new InputUnreadableError(path, `строка не разобрана: ${line.trim()}`, no);
+        throw new InputUnreadableError(path, `line not parsed: ${line.trim()}`, no);
       }
       if (current.block === 'dependencies' || current.block === 'optionalDependencies') {
         const dep = /^ {4}("(?:[^"\\]|\\.)*"|[^\s"]+) ("(?:[^"\\]|\\.)*"|[^\s"]+)$/.exec(line);
         if (dep?.[1] === undefined || dep[2] === undefined) {
-          throw new InputUnreadableError(path, `${current.block}: строка не разобрана: ${line.trim()}`, no);
+          throw new InputUnreadableError(path, `${current.block}: line not parsed: ${line.trim()}`, no);
         }
         current.requires.push(
           `${ParseYarnLock.unquote(dep[1], path, no)}@${ParseYarnLock.unquote(dep[2], path, no)}`,
@@ -122,8 +125,8 @@ export class ParseYarnLock {
       }
     });
     flush();
-    // Рёбра: зависимость записи `имя "диапазон"` — запись с селектором `имя@диапазон`
-    // (у алиаса — `db@npm:цель@диапазон`, запись цели). Peer-зависимости yarn 1 не ставит.
+    // Edges: an entry dependency `name "range"` is the entry with the selector `name@range`
+    // (for an alias, `db@npm:target@range`, the target entry). yarn 1 does not install peer dependencies.
     const linked = packages.map((pkg): LockedPackage => {
       const deps = [
         ...new Set(
@@ -144,7 +147,7 @@ export class ParseYarnLock {
     try {
       return JSON.parse(value) as string;
     } catch {
-      throw new InputUnreadableError(path, `строка в кавычках не разобрана: ${value}`, no);
+      throw new InputUnreadableError(path, `quoted string not parsed: ${value}`, no);
     }
   }
 }

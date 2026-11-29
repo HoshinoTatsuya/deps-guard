@@ -7,9 +7,9 @@ import { TempDir } from '../testing/temp-dir';
 import { YarnToolchain } from './yarn-toolchain';
 
 /**
- * `.yarnrc.yml` yarn 2+: `yarnPath` и `plugins` — код из репозитория, который
- * исполняет любая команда yarn (замер на yarn 4.0.2 и 3.4.1), и зависимости
- * `packageExtensions` — предметы новой зависимости.
+ * yarn 2+ `.yarnrc.yml`: `yarnPath` and `plugins` are code from the repository run by
+ * any yarn command (measured on yarn 4.0.2 and 3.4.1), and the dependencies of
+ * `packageExtensions` are identities of a new dependency.
  */
 const sha = (text: string): string => createHash('sha256').update(text).digest('hex');
 
@@ -44,7 +44,7 @@ describe('YarnToolchain', () => {
     return error as InputUnreadableError;
   };
 
-  it('yarnPath, плагины (строкой и path:), зависимости packageExtensions — предметы с путём, хэшем и строкой', () => {
+  it('yarnPath, plugins (as a string and path:), packageExtensions dependencies are identities with a path, a hash and a line', () => {
     expect(
       entries(
         [
@@ -72,9 +72,9 @@ describe('YarnToolchain', () => {
     ]);
   });
 
-  it('смена содержимого файла — другой предмет; нет .yarnrc.yml — нет предметов', () => {
+  it('a change of the file contents is another identity; no .yarnrc.yml gives no identities', () => {
     const before = entries('yarnPath: .yarn/releases/yarn-4.0.2.cjs\n');
-    TempDir.write(dir, { '.yarn/releases/yarn-4.0.2.cjs': 'yarn с подменой' });
+    TempDir.write(dir, { '.yarn/releases/yarn-4.0.2.cjs': 'yarn with a replacement' });
     expect(YarnToolchain.onDisk(dir).map((entry) => entry.name)).not.toEqual(before.map(([name]) => name));
     TempDir.remove(dir);
     dir = TempDir.create();
@@ -82,40 +82,40 @@ describe('YarnToolchain', () => {
   });
 
   it.each([
-    ['yarnPath вне репозитория', 'yarnPath: ../yarn.cjs\n', 1],
-    ['yarnPath абсолютный', 'yarnPath: /usr/lib/yarn.cjs\n', 1],
-    ['yarnPath — нет файла', 'yarnPath: .yarn/releases/none.cjs\n', 1],
-    ['плагин без path, по адресу', 'plugins:\n  - spec: "https://h.example/p.js"\n', 1],
-    ['плагин не по форме', 'plugins:\n  - {a: b}\n', 1],
-    ['plugins не список', 'plugins: x\n', 1],
+    ['yarnPath outside the repository', 'yarnPath: ../yarn.cjs\n', 1],
+    ['yarnPath absolute', 'yarnPath: /usr/lib/yarn.cjs\n', 1],
+    ['yarnPath with no file', 'yarnPath: .yarn/releases/none.cjs\n', 1],
+    ['a plugin without path, by URL', 'plugins:\n  - spec: "https://h.example/p.js"\n', 1],
+    ['a plugin not in the form', 'plugins:\n  - {a: b}\n', 1],
+    ['plugins not a list', 'plugins: x\n', 1],
     [
-      'packageExtensions: неизвестное поле',
+      'packageExtensions: an unknown field',
       'packageExtensions:\n  "a@*":\n    scripts:\n      postinstall: x\n',
       2,
     ],
     [
-      'packageExtensions: зависимость не строка',
+      'packageExtensions: a dependency that is not a string',
       'packageExtensions:\n  "a@*":\n    dependencies:\n      b: [1]\n',
       4,
     ],
-  ])('%s — «не прочитано» со строкой', (_name, yml, line) => {
+  ])('%s is "not read" with the line', (_name, yml, line) => {
     const error = refusal(yml);
     expect(error.path).toBe('.yarnrc.yml');
     expect(error.line).toBe(line);
   });
 
   it.each(['yarnPath: ../yarn.cjs\n', 'yarnPath: /usr/lib/yarn.cjs\n', 'plugins:\n  - ../p.cjs\n'])(
-    '%j — отказ именно «вне репозитория», без попытки читать файл',
+    '%j is refused exactly as "outside the repository", without trying to read the file',
     (yml) => {
-      expect(refusal(yml).message).toMatch(/вне репозитория: гейт его не видит$/);
+      expect(refusal(yml).message).toMatch(/outside the repository: the gate does not see it$/);
     },
   );
 
-  it('ссылка на файл вне корня — не прочитан', () => {
-    const outside = TempDir.create({ 'yarn.cjs': 'чужой код' });
+  it('a link to a file outside the root is not read', () => {
+    const outside = TempDir.create({ 'yarn.cjs': 'foreign code' });
     try {
       symlinkSync(join(outside, 'yarn.cjs'), join(dir, 'linked.cjs'));
-      expect(refusal('yarnPath: linked.cjs\n').message).toContain('не прочитан');
+      expect(refusal('yarnPath: linked.cjs\n').message).toContain('not read');
     } finally {
       TempDir.remove(outside);
     }

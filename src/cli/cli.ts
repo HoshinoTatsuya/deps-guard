@@ -24,16 +24,16 @@ import type { ReportFormat } from '../types/report-format.type';
 import { valueText } from '../value-text';
 
 /**
- * `deps-guard check | baseline | metadata`. Коды выхода — {@link EXIT_CODE}:
- * 0 — чисто, 1 — нарушения, 2 — не проверено, вход не прочитан или вызов неверен.
+ * `deps-guard check | baseline | metadata`. Exit codes are {@link EXIT_CODE}:
+ * 0 clean, 1 violations, 2 not verified, an input not read or an invalid invocation.
  */
 export class Cli {
   public static readonly USAGE = [
-    'использование:',
+    'usage:',
     '  deps-guard check [--root DIR] [--base REF] [--format text|json|sarif|junit] [--out FILE] [--now ISO]',
     '  deps-guard baseline [--root DIR] [--out FILE]',
     '  deps-guard metadata [--root DIR] [--registry URL] [--out FILE] [--timeout-ms N]',
-    '    (заголовок Authorization для закрытого реестра — переменная DEPS_GUARD_REGISTRY_AUTH)',
+    '    (the Authorization header for a private registry is the DEPS_GUARD_REGISTRY_AUTH variable)',
   ].join('\n');
 
   private static readonly FORMATS: readonly ReportFormat[] = ['text', 'json', 'sarif', 'junit'];
@@ -50,7 +50,7 @@ export class Cli {
           return await Cli.metadata(rest, io);
         default:
           io.stderr(
-            `${command === undefined ? 'не указана команда' : `неизвестная команда «${command}»`}\n${Cli.USAGE}\n`,
+            `${command === undefined ? 'no command given' : `unknown command "${command}"`}\n${Cli.USAGE}\n`,
           );
           return EXIT_CODE.unverified;
       }
@@ -75,7 +75,7 @@ export class Cli {
     });
     const format = values.format as ReportFormat;
     if (!Cli.FORMATS.includes(format)) {
-      throw new Error(`формат «${values.format}» не поддерживается (${Cli.FORMATS.join(', ')})`);
+      throw new Error(`format "${values.format}" is not supported (${Cli.FORMATS.join(', ')})`);
     }
     if (values.now !== undefined) {
       Cli.checkNow(values.now, io.clock?.() ?? new Date());
@@ -119,7 +119,7 @@ export class Cli {
       CatalogSettings.of(lock.kind, workspace, lock.kind === 'yarn-berry' ? YarnrcYml.read(root) : undefined)
         .settings,
     );
-    io.stdout(`базовая линия записана: ${out}\n`);
+    io.stdout(`baseline written: ${out}\n`);
     return EXIT_CODE.clean;
   }
 
@@ -139,20 +139,22 @@ export class Cli {
     const config = Cli.optionalConfig(root);
     const lockKind = ReadLockfile.read(root, config?.lockfile).kind;
     const declared = ReadRegistrySettings.read(root, lockKind);
-    // Пакеты ставятся из реестра .npmrc проекта, если он задан; реестры scope — оттуда же.
+    // Packages are installed from the registry of the project's .npmrc if it is set; scope registries come from there too.
     const registry =
       values.registry ??
       declared.filter((entry) => entry.scope === undefined).at(-1)?.value ??
       config?.sources?.defaultRegistry;
     if (registry === undefined) {
-      throw new Error('не задан реестр: --registry, registry в .npmrc проекта или sources.defaultRegistry');
+      throw new Error(
+        'no registry set: --registry, registry in the project .npmrc or sources.defaultRegistry',
+      );
     }
     const scopeRegistries = Object.fromEntries(
       declared.flatMap((entry) => (entry.scope === undefined ? [] : [[entry.scope, entry.value] as const])),
     );
     const timeoutMs = values['timeout-ms'] === undefined ? undefined : Number(values['timeout-ms']);
     if (timeoutMs !== undefined && (!Number.isInteger(timeoutMs) || timeoutMs <= 0)) {
-      throw new Error(`--timeout-ms: ожидалось положительное целое, получено «${values['timeout-ms']}»`);
+      throw new Error(`--timeout-ms: expected a positive integer, got "${values['timeout-ms']}"`);
     }
     const out = values.out ?? config?.freshness?.metadataFile ?? 'deps-guard.metadata.json';
     const lock = ReadLockfile.read(root, config?.lockfile);
@@ -164,7 +166,7 @@ export class Cli {
       ...(timeoutMs === undefined ? {} : { timeoutMs }),
       ...(authorization === undefined || authorization === '' ? {} : { authorization }),
     });
-    // Относительный — от корня (кэш читает check), абсолютный — как есть.
+    // A relative one is from the root (check reads the cache), an absolute one as is.
     const path = resolve(root, out);
     const previous = existsSync(path)
       ? (JSON.parse(readFileSync(path, 'utf8').replace(/^\uFEFF/, '')) as Record<string, unknown>)
@@ -176,32 +178,32 @@ export class Cli {
         .map((name) => [name, merged[name]]),
     );
     writeFileSync(path, `${JSON.stringify(sorted, null, 2)}\n`);
-    io.stdout(`метаданные: ${Object.keys(metadata).length} пакетов записано в ${out}\n`);
+    io.stdout(`metadata: ${Object.keys(metadata).length} packages written to ${out}\n`);
     if (errors.length > 0) {
-      io.stderr(`не получено ${errors.length}:\n${errors.map((line) => `  ${line}`).join('\n')}\n`);
+      io.stderr(`not fetched ${errors.length}:\n${errors.map((line) => `  ${line}`).join('\n')}\n`);
       return EXIT_CODE.unverified;
     }
     return EXIT_CODE.clean;
   }
 
   /**
-   * `--now` — дата ISO 8601 (`2026-11-16` или `2026-11-16T10:00:00Z`, с зоной):
-   * нестрогий `Date.parse` прочёл бы `1` как 2001 год. Опорное время позже
-   * настоящего больше чем на сутки — отказ: оно молча отключило бы свежесть.
+   * `--now` is an ISO 8601 date (`2026-11-16` or `2026-11-16T10:00:00Z`, with a zone):
+   * the lax `Date.parse` would read `1` as the year 2001. A reference time later than
+   * the present by more than a day is refused: it would silently turn freshness off.
    */
   private static checkNow(value: string, clock: Date): void {
     const iso = /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:\d{2}))?$/;
     const parsed = Date.parse(value);
-    // `2026-02-30` Date.parse молча переносит на март: день обязан остаться тем же.
+    // Date.parse silently moves `2026-02-30` to March: the day must stay the same.
     const sameDay =
       !Number.isNaN(parsed) &&
       new Date(Date.parse(value.slice(0, 10))).toISOString().startsWith(value.slice(0, 10));
     if (!iso.test(value) || !sameDay) {
-      throw new Error(`--now: «${value}» — не дата ISO 8601 (2026-11-16 или 2026-11-16T10:00:00Z)`);
+      throw new Error(`--now: "${value}" is not an ISO 8601 date (2026-11-16 or 2026-11-16T10:00:00Z)`);
     }
     if (parsed > clock.getTime() + 24 * 60 * 60 * 1000) {
       throw new Error(
-        `--now: «${value}» в будущем: опорное время позже настоящего отключило бы проверку свежести`,
+        `--now: "${value}" is in the future: a reference time later than the present would turn the freshness check off`,
       );
     }
   }

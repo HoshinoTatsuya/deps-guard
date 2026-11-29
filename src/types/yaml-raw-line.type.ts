@@ -1,4 +1,4 @@
-/** Строка документа YAML как есть (без перевода строки) и её номер (с 1). */
+/** A YAML document line as is (without the newline) and its number (from 1). */
 export interface YamlRawLine {
   readonly raw: string;
   readonly no: number;

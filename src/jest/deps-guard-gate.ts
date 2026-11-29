@@ -5,17 +5,17 @@ import { RenderReport } from '../report/render-report';
 import type { CheckOptions } from '../types/check-options.type';
 
 /**
- * Гейт поставок в наборе jest: `describe` с одним `it` на правило. Находки
- * правила — в сообщении упавшего теста; «не проверено» и «не прочитано» —
- * тоже красный тест. Отключённое настройкой правило — `it.skip` с причиной в
- * имени: в отчёте видно, что не проверялось и почему.
+ * The supply gate in a jest suite: a `describe` with one `it` per rule. The findings
+ * of a rule are in the failed test message; "not verified" and "not read" are
+ * a red test too. A rule disabled by the configuration is an `it.skip` with the reason in its
+ * name: the report shows what was not checked and why.
  */
 export function depsGuardGate(options: CheckOptions & { readonly title?: string }): void {
-  describe(options.title ?? 'deps-guard: цепочка поставок зависимостей', () => {
+  describe(options.title ?? 'deps-guard: dependency supply chain', () => {
     const report = RunCheck.run(options);
     for (const summary of report.rules) {
       if (summary.status === 'disabled') {
-        it.skip(`${summary.rule} [отключено: ${summary.disabledReason ?? ''}]`, () => undefined);
+        it.skip(`${summary.rule} [disabled: ${summary.disabledReason ?? ''}]`, () => undefined);
         continue;
       }
       it(`${summary.rule}: ${summary.title}`, () => {

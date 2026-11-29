@@ -1,13 +1,13 @@
-/** Локатор yarn berry `имя@протокол:ссылка[#селектор][::параметры]`. */
+/** A yarn berry locator `name@protocol:reference[#selector][::parameters]`. */
 export interface BerryLocator {
   readonly name: string;
-  /** Протокол без двоеточия, в нижнем регистре. */
+  /** The protocol without the colon, in lowercase. */
   readonly protocol: string;
   readonly reference: string;
-  /** Часть после `#` (у git — `commit=…`, у `file:`/`exec:` — путь). */
+  /** The part after `#` (for git `commit=…`, for `file:`/`exec:` a path). */
   readonly selector: string | undefined;
-  /** Параметры после `::` (`locator=`, `hash=`, `version=`). */
+  /** Parameters after `::` (`locator=`, `hash=`, `version=`). */
   readonly params: URLSearchParams;
-  /** Всё после `имя@`. */
+  /** Everything after `name@`. */
   readonly raw: string;
 }

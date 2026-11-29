@@ -9,7 +9,7 @@ import { NewDependencyRule } from './new-dependency.rule';
 import { SourceRule } from './source.rule';
 import { TyposquattingRule } from './typosquatting.rule';
 
-/** Правила в порядке отчёта. */
+/** Rules in report order. */
 export const ALL_RULES: readonly Rule[] = [
   NewDependencyRule,
   InstallScriptRule,

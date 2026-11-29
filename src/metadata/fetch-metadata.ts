@@ -4,16 +4,16 @@ import type { LockedPackage } from '../types/locked-package.type';
 import type { PackageMetadata } from '../types/package-metadata.type';
 
 /**
- * Метаданные реестра для пакетов lock-файла: даты публикации ровно тех версий,
- * что стоят в дереве, и признак install-скрипта. Каждый запрос — со своим
- * потолком: зависший реестр даёт ошибку по пакету, а не вечное ожидание.
- * Пакет, который не удалось получить, попадает в `errors`, а не в кэш с
- * пустыми данными: пустая запись выглядела бы проверенной.
+ * Registry metadata for the lockfile packages: publish dates of exactly the versions
+ * in the tree, and the install script flag. Each request has its own
+ * ceiling: a hung registry gives an error for the package, not an endless wait.
+ * A package that could not be fetched goes to `errors`, not into the cache with
+ * empty data: an empty entry would look checked.
  *
- * Документ берётся из того реестра, откуда пакет ставится: архив по адресу —
- * из реестра, которому принадлежит адрес (раскладка `<реестр>/<имя>/-/<файл>`;
- * адрес не в раскладке — ошибка, а не данные одноимённого публичного пакета);
- * пакет scope — из `scopeRegistries`; остальное — из `registry`.
+ * The document is taken from the registry the package is installed from: an archive by URL
+ * from the registry that owns the URL (the `<registry>/<name>/-/<file>` layout;
+ * a URL outside the layout is an error, not the data of a public package with the same name);
+ * a scoped package from `scopeRegistries`; the rest from `registry`.
  */
 export class FetchMetadata {
   public static readonly DEFAULT_TIMEOUT_MS = 15_000;
@@ -29,7 +29,7 @@ export class FetchMetadata {
         const origin = FetchMetadata.registryOf(options, pkg);
         if (origin === undefined) {
           errors.push(
-            `${pkg.name}@${pkg.version}: адрес архива ${pkg.source.url ?? ''} не в раскладке реестра — откуда брать метаданные, неизвестно`,
+            `${pkg.name}@${pkg.version}: archive URL ${pkg.source.url ?? ''} is not in the registry layout; it is unknown where to take the metadata from`,
           );
           continue;
         }
@@ -43,7 +43,7 @@ export class FetchMetadata {
       if (set.size > 1) {
         versions.delete(name);
         errors.push(
-          `${name}: пакет ставится из нескольких реестров (${[...set].sort().join(', ')}) — метаданные неоднозначны`,
+          `${name}: the package is installed from several registries (${[...set].sort().join(', ')}); the metadata is ambiguous`,
         );
       }
     }
@@ -64,7 +64,7 @@ export class FetchMetadata {
           }
           if (missing.length > 0) {
             errors.push(
-              `${name}: в документе реестра нет версий ${missing.join(', ')} (снята или чужой реестр)`,
+              `${name}: the registry document has no versions ${missing.join(', ')} (unpublished or a foreign registry)`,
             );
           }
         } catch (error) {
@@ -76,12 +76,12 @@ export class FetchMetadata {
     return { metadata, errors: errors.sort() };
   }
 
-  /** Реестр, из которого ставится пакет; `undefined` — архив по адресу вне раскладки реестра. */
+  /** The registry the package is installed from; `undefined` means an archive by URL outside the registry layout. */
   private static registryOf(options: FetchMetadataOptions, pkg: LockedPackage): string | undefined {
     if (pkg.source.kind === 'tarball') {
       const url = pkg.source.url ?? '';
       const marker = `/${pkg.name}/-/`;
-      // `%2f` и `%2F` — одно и то же процентное кодирование `/`.
+      // `%2f` and `%2F` are the same percent-encoding of `/`.
       const encoded = `/${pkg.name.replace('/', '%2f')}/-/`;
       const at =
         url.indexOf(marker) >= 0 ? url.indexOf(marker) : url.toLowerCase().indexOf(encoded.toLowerCase());
@@ -103,8 +103,8 @@ export class FetchMetadata {
     wanted: Set<string>,
   ): Promise<{ found: PackageMetadata; missing: string[] }> {
     const url = new URL(name.replace('/', '%2f'), base);
-    // Учётка в адресе (`https://user:pass@…` из .npmrc): fetch такой адрес не
-    // принимает. Она не используется и никуда не уходит — Authorization задаёт
+    // Credentials in the URL (`https://user:pass@…` from .npmrc): fetch does not accept such a URL.
+    // They are not used and go nowhere: Authorization is set by
     // DEPS_GUARD_REGISTRY_AUTH (`options.authorization`).
     url.username = '';
     url.password = '';
@@ -120,7 +120,7 @@ export class FetchMetadata {
       redirect: 'error',
     });
     if (!response.ok) {
-      throw new Error(`реестр ответил ${response.status}`);
+      throw new Error(`registry answered ${response.status}`);
     }
     const document = (await response.json()) as {
       time?: Record<string, unknown>;
@@ -135,7 +135,7 @@ export class FetchMetadata {
     for (const version of [...wanted].sort()) {
       const stamp = FetchMetadata.own(document.time, version);
       const manifest = FetchMetadata.own(document.versions, version);
-      // Версия без даты или без манифеста не пишется вовсе: пустая запись выглядела бы проверенной.
+      // A version without a date or without a manifest is not written at all: an empty entry would look checked.
       if (typeof stamp !== 'string' || typeof manifest !== 'object' || manifest === null) {
         missing.push(version);
         continue;

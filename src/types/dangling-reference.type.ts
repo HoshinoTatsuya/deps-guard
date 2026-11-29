@@ -1,9 +1,9 @@
-/** Прямая зависимость, указывающая на пакет, которого нет в lock-файле. */
+/** A direct dependency pointing to a package that is not in the lockfile. */
 export interface DanglingReference {
-  /** Проект (`.` — корень). */
+  /** The project (`.` is the root). */
   readonly importer: string;
   readonly name: string;
-  /** Версия или ссылка, как записана у прямой зависимости. */
+  /** The version or reference as written for the direct dependency. */
   readonly version: string;
   readonly line?: number;
 }

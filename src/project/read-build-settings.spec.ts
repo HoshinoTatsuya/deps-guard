@@ -5,8 +5,8 @@ import type { BuildSettings } from '../types/build-settings.type';
 import { ReadBuildSettings } from './read-build-settings';
 
 /**
- * Решения о install-скриптах — ровно из тех источников, которые читает
- * менеджер этой версии; мажор pnpm — из `packageManager` или
+ * Decisions on install scripts come exactly from the sources the manager of this
+ * version reads; the pnpm major comes from `packageManager` or
  * `devEngines.packageManager`.
  */
 describe('ReadBuildSettings', () => {
@@ -68,11 +68,11 @@ describe('ReadBuildSettings', () => {
     [{ devEngines: { packageManager: { name: 'yarn', version: '11.1.3' } } }, undefined],
     [{ devEngines: { packageManager: null } }, undefined],
     [{}, undefined],
-  ])('мажор pnpm: %j → %s', (json, major) => {
+  ])('pnpm major: %j → %s', (json, major) => {
     expect(read(json).pnpmMajor).toBe(major);
   });
 
-  it('pnpm 12: только pnpm-workspace.yaml — allowBuilds, dangerouslyAllowAllBuilds, ignoreScripts; прочее — «не читает»', () => {
+  it('pnpm 12: only pnpm-workspace.yaml: allowBuilds, dangerouslyAllowAllBuilds, ignoreScripts; the rest "does not read it"', () => {
     const settings = read(
       { packageManager: 'pnpm@12.4.1', pnpm: { onlyBuiltDependencies: ['field'] } },
       'pnpm',
@@ -95,10 +95,10 @@ describe('ReadBuildSettings', () => {
       ignoreScripts: false,
       sources: ['pnpm-workspace.yaml'],
       unread: [
-        'pnpm-workspace.yaml: allowBuilds.stub = «set this to true or false» — решения нет (нужно true или false)',
-        'pnpm-workspace.yaml: onlyBuiltDependencies (pnpm 12 его не читает)',
-        'package.json (pnpm): onlyBuiltDependencies (pnpm 12 его не читает)',
-        '.npmrc: ignore-scripts (pnpm 12 его не читает)',
+        'pnpm-workspace.yaml: allowBuilds.stub = "set this to true or false" — no decision (true or false is required)',
+        'pnpm-workspace.yaml: onlyBuiltDependencies (pnpm 12 does not read it)',
+        'package.json (pnpm): onlyBuiltDependencies (pnpm 12 does not read it)',
+        '.npmrc: ignore-scripts (pnpm 12 does not read it)',
       ],
     });
   });
@@ -110,11 +110,11 @@ describe('ReadBuildSettings', () => {
       { dangerouslyAllowAllBuilds: false, ignoreScripts: false },
       { allowAll: false, ignoreScripts: false },
     ],
-  ])('pnpm 12: флаги %j', (workspace, expected) => {
+  ])('pnpm 12: flags %j', (workspace, expected) => {
     expect(read({ packageManager: 'pnpm@12.4.1' }, 'pnpm', workspace)).toMatchObject(expected);
   });
 
-  it('pnpm 9: поле pnpm package.json и .npmrc; pnpm-workspace.yaml не читается', () => {
+  it('pnpm 9: the pnpm field of package.json and .npmrc; pnpm-workspace.yaml is not read', () => {
     const settings = read(
       {
         packageManager: 'pnpm@9.15.0',
@@ -131,9 +131,9 @@ describe('ReadBuildSettings', () => {
       allowAll: false,
       sources: ['package.json (pnpm)'],
       unread: [
-        'pnpm-workspace.yaml: allowBuilds (pnpm 9 его не читает)',
-        'package.json (pnpm): allowBuilds (pnpm 9 его не читает)',
-        '.npmrc: dangerously-allow-all-builds (pnpm 9 его не читает)',
+        'pnpm-workspace.yaml: allowBuilds (pnpm 9 does not read it)',
+        'package.json (pnpm): allowBuilds (pnpm 9 does not read it)',
+        '.npmrc: dangerously-allow-all-builds (pnpm 9 does not read it)',
       ],
     });
     expect(
@@ -142,7 +142,7 @@ describe('ReadBuildSettings', () => {
     ).toBe(true);
   });
 
-  it('pnpm 9: onlyBuiltDependenciesFile — список из файла; не путь или битый файл — отказ', () => {
+  it('pnpm 9: onlyBuiltDependenciesFile is a list from a file; not a path or a broken file is refused', () => {
     const settings = read(
       { packageManager: 'pnpm@9.15.0', pnpm: { onlyBuiltDependenciesFile: 'allowed.json' } },
       'pnpm',
@@ -158,10 +158,10 @@ describe('ReadBuildSettings', () => {
     );
     expect(() =>
       read({ packageManager: 'pnpm@9.15.0', pnpm: { onlyBuiltDependenciesFile: 'none.json' } }),
-    ).toThrow(/onlyBuiltDependenciesFile не прочитан/);
+    ).toThrow(/onlyBuiltDependenciesFile not read/);
   });
 
-  it('pnpm 10 и незафиксированная версия — все источники разом', () => {
+  it('pnpm 10 and an unpinned version: all sources at once', () => {
     const settings = read(
       { packageManager: 'pnpm@10.33.3', pnpm: { neverBuiltDependencies: ['n'] } },
       'pnpm',
@@ -180,22 +180,22 @@ describe('ReadBuildSettings', () => {
   });
 
   it.each([
-    [{ allowBuilds: ['a'] }, 'allowBuilds: ожидалось отображение'],
-    [{ allowBuilds: 'a' }, 'allowBuilds: ожидалось отображение'],
-    [{ allowBuilds: { a: 1 } }, 'allowBuilds.a: ожидалось true или false'],
-    [{ ignoreScripts: 'yes' }, 'ignoreScripts: ожидалось true или false'],
-    [{ dangerouslyAllowAllBuilds: 1 }, 'dangerouslyAllowAllBuilds: ожидалось true или false'],
-    [{ onlyBuiltDependencies: 'a' }, 'onlyBuiltDependencies: ожидался список имён'],
-    [{ onlyBuiltDependencies: ['a', 1] }, 'onlyBuiltDependencies: ожидался список имён'],
-  ])('pnpm 10: неверная форма %j — отказ', (workspace, message) => {
+    [{ allowBuilds: ['a'] }, 'allowBuilds: expected a mapping'],
+    [{ allowBuilds: 'a' }, 'allowBuilds: expected a mapping'],
+    [{ allowBuilds: { a: 1 } }, 'allowBuilds.a: expected true or false'],
+    [{ ignoreScripts: 'yes' }, 'ignoreScripts: expected true or false'],
+    [{ dangerouslyAllowAllBuilds: 1 }, 'dangerouslyAllowAllBuilds: expected true or false'],
+    [{ onlyBuiltDependencies: 'a' }, 'onlyBuiltDependencies: expected a list of names'],
+    [{ onlyBuiltDependencies: ['a', 1] }, 'onlyBuiltDependencies: expected a list of names'],
+  ])('pnpm 10: an invalid shape %j is refused', (workspace, message) => {
     expect(() => read({ packageManager: 'pnpm@10.0.0' }, 'pnpm', workspace)).toThrow(message);
   });
 
   /**
-   * pnpm 12.11+: `permissions.<ключ>.build`. Таблица — ответы настоящего pnpm
-   * 12.11.0 и 12.21.0 (маркер postinstall и `pnpm permissions`) на те же
-   * pnpm-workspace.yaml; pnpm 12.10.1 `permissions` не читает («not
-   * recognized», скрипт не выполнен).
+   * pnpm 12.11+: `permissions.<key>.build`. The table is the answers of the real pnpm
+   * 12.11.0 and 12.21.0 (a postinstall marker and `pnpm permissions`) to the same
+   * pnpm-workspace.yaml; pnpm 12.10.1 does not read `permissions` ("not
+   * recognized", the script did not run).
    */
   describe('pnpm 12.11+: permissions', () => {
     const decided = (workspace: Record<string, unknown>, packageManager = 'pnpm@12.21.0') => {
@@ -205,46 +205,46 @@ describe('ReadBuildSettings', () => {
 
     it.each([
       [
-        'allowBuilds: false + permissions.build: true — разрешён',
+        'allowBuilds: false + permissions.build: true: allowed',
         { allowBuilds: { a: false }, permissions: { a: { build: true } } },
         ['a'],
         [],
       ],
-      ['только permissions.build: true — разрешён', { permissions: { a: { build: true } } }, ['a'], []],
+      ['only permissions.build: true: allowed', { permissions: { a: { build: true } } }, ['a'], []],
       [
-        'allowBuilds: true + permissions.build: false — запрещён',
+        'allowBuilds: true + permissions.build: false: forbidden',
         { allowBuilds: { a: true }, permissions: { a: { build: false } } },
         [],
         ['a'],
       ],
-      ['только permissions.build: false — запрещён', { permissions: { a: { build: false } } }, [], ['a']],
+      ['only permissions.build: false: forbidden', { permissions: { a: { build: false } } }, [], ['a']],
       [
-        'permissions без build — решает allowBuilds',
+        'permissions without build: allowBuilds decides',
         { allowBuilds: { a: true }, permissions: { a: { skills: [] } } },
         ['a'],
         [],
       ],
       [
-        'build: null — решает allowBuilds',
+        'build: null: allowBuilds decides',
         { allowBuilds: { a: true }, permissions: { a: { build: null } } },
         ['a'],
         [],
       ],
       [
-        'permissions другого пакета не трогает allowBuilds',
+        'permissions of another package do not touch allowBuilds',
         { allowBuilds: { a: true }, permissions: { b: { build: true } } },
         ['a', 'b'],
         [],
       ],
-      ['ключ с версией', { permissions: { 'a@1.0.0': { build: true } } }, ['a@1.0.0'], []],
+      ['a key with a version', { permissions: { 'a@1.0.0': { build: true } } }, ['a@1.0.0'], []],
       [
-        'permissions: {} и null — решает allowBuilds',
+        'permissions: {} and null: allowBuilds decides',
         { allowBuilds: { a: true }, permissions: {} },
         ['a'],
         [],
       ],
       [
-        'разные ключи одного пакета — оба решения записаны',
+        'different keys of one package: both decisions are recorded',
         { allowBuilds: { 'a@1.0.0': false }, permissions: { a: { build: true } } },
         ['a'],
         ['a@1.0.0'],
@@ -253,33 +253,41 @@ describe('ReadBuildSettings', () => {
       expect(decided(workspace)).toEqual({ allow, deny, unread: [] });
     });
 
-    it('строка вместо булева (и заглушка) — решения нет, названа', () => {
+    it('a string instead of a boolean (and the placeholder) is no decision, named', () => {
       expect(
         decided({ permissions: { a: { build: 'true' }, b: { build: 'set this to true or false' } } }),
       ).toEqual({
         allow: [],
         deny: [],
         unread: [
-          'pnpm-workspace.yaml: permissions.a.build = «true» — решения нет (нужно true или false)',
-          'pnpm-workspace.yaml: permissions.b.build = «set this to true or false» — решения нет (нужно true или false)',
+          'pnpm-workspace.yaml: permissions.a.build = "true" — no decision (true or false is required)',
+          'pnpm-workspace.yaml: permissions.b.build = "set this to true or false" — no decision (true or false is required)',
         ],
       });
     });
 
     it.each([
-      [{ permissions: { a: true } }, 'permissions.a: ожидалось отображение возможностей'],
-      [{ permissions: { a: { build: 1 } } }, 'permissions.a.build: ожидалось true или false'],
-      [{ permissions: ['a'] }, 'permissions: ожидалось отображение'],
-    ])('%j — отказ (pnpm отвечает ERR_PNPM_INVALID_SETTING)', (workspace, message) => {
+      [{ permissions: { a: true } }, 'permissions.a: expected a mapping of capabilities'],
+      [{ permissions: { a: { build: 1 } } }, 'permissions.a.build: expected true or false'],
+      [{ permissions: ['a'] }, 'permissions: expected a mapping'],
+    ])('%j is refused (pnpm answers ERR_PNPM_INVALID_SETTING)', (workspace, message) => {
       expect(() => read({ packageManager: 'pnpm@12.21.0' }, 'pnpm', workspace)).toThrow(message);
     });
 
     it.each([
-      ['pnpm@12.10.1', [], ['pnpm-workspace.yaml: permissions (pnpm 12.10 его не читает — нужен 12.11+)']],
-      ['pnpm@11.1.3', [], ['pnpm-workspace.yaml: permissions (pnpm 11.1 его не читает — нужен 12.11+)']],
+      [
+        'pnpm@12.10.1',
+        [],
+        ['pnpm-workspace.yaml: permissions (pnpm 12.10 does not read it; 12.11+ is required)'],
+      ],
+      [
+        'pnpm@11.1.3',
+        [],
+        ['pnpm-workspace.yaml: permissions (pnpm 11.1 does not read it; 12.11+ is required)'],
+      ],
       ['pnpm@12.11.0', ['a'], []],
       ['pnpm@13.0.0', ['a'], []],
-    ])('%s: permissions.build читается — %j', (packageManager, allow, unread) => {
+    ])('%s: permissions.build is read: %j', (packageManager, allow, unread) => {
       expect(decided({ permissions: { a: { build: true } } }, packageManager)).toEqual({
         allow,
         deny: [],
@@ -287,25 +295,25 @@ describe('ReadBuildSettings', () => {
       });
     });
 
-    it('devEngines ^12.11.0 читает permissions, ^12.0.0 — нет (не каждая допустимая версия читает); без закрепления — все источники', () => {
+    it('devEngines ^12.11.0 reads permissions, ^12.0.0 does not (not every allowed version reads it); without a pin, all sources', () => {
       const engines = (version: string) => ({ devEngines: { packageManager: { name: 'pnpm', version } } });
       expect(plain(read(engines('^12.11.0'), 'pnpm', { permissions: { a: { build: true } } })).allow).toEqual(
         ['a'],
       );
       expect(plain(read(engines('^12.0.0'), 'pnpm', { permissions: { a: { build: true } } }))).toMatchObject({
         allow: [],
-        unread: ['pnpm-workspace.yaml: permissions (pnpm 12.0 его не читает — нужен 12.11+)'],
+        unread: ['pnpm-workspace.yaml: permissions (pnpm 12.0 does not read it; 12.11+ is required)'],
       });
       expect(plain(read({}, 'pnpm', { permissions: { a: { build: true } } })).allow).toEqual(['a']);
     });
   });
 
-  it('null и отсутствие ключа — не решение и не источник', () => {
+  it('null and a missing key are neither a decision nor a source', () => {
     const settings = read({ packageManager: 'pnpm@12.4.1', pnpm: [] }, 'pnpm', { allowBuilds: null });
     expect(plain(settings)).toMatchObject({ allow: [], deny: [], sources: [], unread: [] });
   });
 
-  it('npm: ignore-scripts из .npmrc; .yarnrc и pnpm-workspace.yaml не читаются', () => {
+  it('npm: ignore-scripts from .npmrc; .yarnrc and pnpm-workspace.yaml are not read', () => {
     expect(
       read({}, 'npm', { ignoreScripts: true }, { '.npmrc': 'ignore-scripts=true\n' }).ignoreScripts,
     ).toBe(true);
@@ -323,7 +331,7 @@ describe('ReadBuildSettings', () => {
     });
   });
 
-  it('yarn: ignore-scripts из .yarnrc; в .npmrc — «не читает»', () => {
+  it('yarn: ignore-scripts from .yarnrc; in .npmrc "does not read it"', () => {
     expect(read({}, 'yarn', {}, { '.yarnrc': 'ignore-scripts true\n' })).toMatchObject({
       ignoreScripts: true,
       unread: [],
@@ -336,7 +344,7 @@ describe('ReadBuildSettings', () => {
     expect(read({}, 'yarn', {}, { '.npmrc': 'registry=https://r.example/\n' }).unread).toEqual([]);
   });
 
-  it('ключ в секции .npmrc и вложенный ключ .yarnrc — отказ, а не решение', () => {
+  it('a key in a .npmrc section and a nested .yarnrc key are refused, not a decision', () => {
     expect(() =>
       read({}, 'npm', {}, { '.npmrc': 'ignore-scripts=false\n[ci]\nignore-scripts=true\n' }),
     ).toThrow(InputUnreadableError);
@@ -346,7 +354,7 @@ describe('ReadBuildSettings', () => {
   });
 
   describe('yarn 2+', () => {
-    it('enableScripts по умолчанию — скрипты всех; built: true/false — решения; .npmrc и .yarnrc — «не читает»', () => {
+    it('enableScripts by default: everyone\'s scripts; built: true/false are decisions; .npmrc and .yarnrc "do not read it"', () => {
       const settings = read(
         { dependenciesMeta: { a: { built: true }, 'b@1.0.0': { built: false }, c: { optional: true } } },
         'yarn-berry',
@@ -376,10 +384,10 @@ describe('ReadBuildSettings', () => {
         `enableScripts: "${'$'}{X:-false}"\n`,
         false,
         [],
-        [expect.stringContaining('из переменной окружения')],
+        [expect.stringContaining('from an environment variable')],
       ],
       ['nodeLinker: pnp\n', false, [], []],
-    ])('%j: остальные запрещены — %s', (yml, blocked, sources, unread) => {
+    ])('%j: the others are forbidden: %s', (yml, blocked, sources, unread) => {
       expect(read({}, 'yarn-berry', {}, { '.yarnrc.yml': yml })).toMatchObject({
         hasOnlyBuiltDependencies: blocked,
         sources,
@@ -388,11 +396,11 @@ describe('ReadBuildSettings', () => {
     });
 
     /**
-     * Без enableScripts решает формат yarn.lock. Замер на настоящем yarn:
-     * 4.13.0 (формат 8) выполняет postinstall обоих пакетов, 4.14.0/4.14.1
-     * (9) и 4.15.0/4.18.1 (10) — ни одного; yarn 4.18.1 на файле формата 8
-     * дописывает `enableScripts: true`, а с `--immutable` (CI) отказывает;
-     * yarn 4.13.0 на файле формата 10 с `--immutable` отказывает.
+     * Without enableScripts the yarn.lock format decides. Measured on the real yarn:
+     * 4.13.0 (format 8) runs the postinstall of both packages, 4.14.0/4.14.1
+     * (9) and 4.15.0/4.18.1 (10) run none; yarn 4.18.1 on a format 8 file
+     * appends `enableScripts: true`, and with `--immutable` (CI) refuses;
+     * yarn 4.13.0 on a format 10 file with `--immutable` refuses.
      */
     it.each([
       [8, '', false, false],
@@ -404,7 +412,7 @@ describe('ReadBuildSettings', () => {
       [10, `enableImmutableInstalls: "${'$'}{CI_IMMUTABLE}"\n`, false, false],
       [undefined, '', false, false],
     ])(
-      'формат %s, %j: остальные запрещены — %s, exec: по настройке скриптов — %s',
+      'format %s, %j: the others are forbidden: %s, exec: by the script setting: %s',
       (format, yml, blocked, gated) => {
         expect(
           read({}, 'yarn-berry', {}, yml === '' ? {} : { '.yarnrc.yml': yml }, format as number | undefined),
@@ -412,7 +420,7 @@ describe('ReadBuildSettings', () => {
       },
     );
 
-    it('формат 10 без enableScripts — запрет умолчанием (помечен), неизменяемость снята — названа', () => {
+    it('format 10 without enableScripts: forbidden by default (marked), immutability turned off: named', () => {
       expect(read({}, 'yarn-berry', {}, {}, 10)).toMatchObject({
         blockedByDefault: true,
         sources: [],
@@ -422,7 +430,7 @@ describe('ReadBuildSettings', () => {
         read({}, 'yarn-berry', {}, { '.yarnrc.yml': 'enableImmutableInstalls: false\n' }, 10).unread,
       ).toEqual([
         expect.stringContaining(
-          'enableImmutableInstalls false — yarn младше 4.14 поставит yarn.lock формата 10',
+          'enableImmutableInstalls false — yarn older than 4.14 will install yarn.lock of format 10',
         ),
       ]);
       expect(
@@ -431,10 +439,10 @@ describe('ReadBuildSettings', () => {
     });
 
     it.each([
-      [{ dependenciesMeta: [] }, 'dependenciesMeta: ожидалось отображение'],
-      [{ dependenciesMeta: { a: true } }, 'dependenciesMeta.a: ожидалось отображение'],
-      [{ dependenciesMeta: { a: { built: 'true' } } }, 'dependenciesMeta.a.built: ожидалось true или false'],
-    ])('%j — отказ', (json, message) => {
+      [{ dependenciesMeta: [] }, 'dependenciesMeta: expected a mapping'],
+      [{ dependenciesMeta: { a: true } }, 'dependenciesMeta.a: expected a mapping'],
+      [{ dependenciesMeta: { a: { built: 'true' } } }, 'dependenciesMeta.a.built: expected true or false'],
+    ])('%j is refused', (json, message) => {
       expect(() => read(json, 'yarn-berry')).toThrow(message);
     });
   });

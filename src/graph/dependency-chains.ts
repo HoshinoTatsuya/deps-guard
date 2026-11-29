@@ -5,14 +5,14 @@ import type { Lockfile } from '../types/lockfile.type';
 import type { Manifest } from '../types/manifest.type';
 
 /**
- * Цепочки «прямая зависимость → … → пакет» по рёбрам lock-файла
- * (`LockedPackage.dependencies`). Начала — прямые зависимости проектов,
- * разрешённые разборщиком (`LockedDirect.target`, config-зависимости pnpm);
- * yarn 1 прямых зависимостей не хранит — они берутся из package.json проектов
- * и находятся по селектору `имя@спецификатор` записи.
+ * Chains "direct dependency → … → package" over the lockfile edges
+ * (`LockedPackage.dependencies`). The starts are the direct dependencies of the projects
+ * resolved by the parser (`LockedDirect.target`, pnpm config dependencies);
+ * yarn 1 does not store direct dependencies: they are taken from the package.json of the projects
+ * and found by the entry selector `name@specifier`.
  *
- * Поиск — обратный обход в ширину от искомого пакета: у каждого начала —
- * кратчайшая цепочка, время линейно по числу рёбер.
+ * The search is a reverse breadth-first walk from the wanted package: each start gets the
+ * shortest chain, the time is linear in the number of edges.
  */
 export class DependencyChains {
   private readonly parents = new Map<string, Set<string>>();
@@ -34,7 +34,7 @@ export class DependencyChains {
     return new DependencyChains(lock, manifests);
   }
 
-  /** Кратчайшая цепочка от каждого начала, из которого пакет `key` достижим; короткие — первыми. */
+  /** The shortest chain from each start from which package `key` is reachable; short ones first. */
   public chainsTo(key: string): DependencyChain[] {
     const next = new Map<string, string | undefined>([[key, undefined]]);
     const queue = [key];
@@ -70,7 +70,7 @@ export class DependencyChains {
     const roots: ChainRoot[] = [];
     if (lock.importers !== undefined) {
       for (const [importer, directs] of Object.entries(lock.importers)) {
-        // yarn 2+ пишет прямые зависимости одним списком: поле — из package.json проекта.
+        // yarn 2+ writes direct dependencies as one list: the field comes from the project's package.json.
         const manifest = lock.directFieldsMerged
           ? manifests.find((candidate) => candidate.importer === importer)
           : undefined;
@@ -84,7 +84,7 @@ export class DependencyChains {
         }
       }
     } else {
-      // yarn 1: ключ записи — её селекторы через «, ».
+      // yarn 1: the entry key is its selectors joined with ", ".
       const bySelector = new Map<string, string>();
       for (const pkg of lock.packages) {
         for (const selector of pkg.key.split(', ')) {

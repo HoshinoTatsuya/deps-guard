@@ -13,7 +13,7 @@ describe('ReadRegistrySettings', () => {
     TempDir.remove(dir);
   });
 
-  it('registry и @scope:registry из .npmrc — со scope, путём и строкой; прочие ключи (токены) — нет', () => {
+  it('registry and @scope:registry from .npmrc with the scope, the path and the line; other keys (tokens) are not', () => {
     TempDir.write(dir, {
       '.npmrc': [
         '//r.example/:_authToken=npm_SECRET',
@@ -32,7 +32,7 @@ describe('ReadRegistrySettings', () => {
     ]);
   });
 
-  it('.yarnrc читается только для yarn', () => {
+  it('.yarnrc is read only for yarn', () => {
     TempDir.write(dir, {
       '.yarnrc': 'registry "https://y.example/"\n',
       '.npmrc': 'registry=https://n.example/\n',
@@ -45,7 +45,7 @@ describe('ReadRegistrySettings', () => {
     ]);
   });
 
-  it('yarn 2+: реестры только из .yarnrc.yml (npmRegistryServer, npmScopes); .npmrc и .yarnrc он не читает', () => {
+  it('yarn 2+: registries only from .yarnrc.yml (npmRegistryServer, npmScopes); it does not read .npmrc and .yarnrc', () => {
     TempDir.write(dir, {
       '.npmrc': 'registry=https://n.example/\n',
       '.yarnrc': 'registry "https://y.example/"\n',
@@ -71,10 +71,10 @@ describe('ReadRegistrySettings', () => {
   });
 
   it.each([
-    ['пустой адрес', 'npmRegistryServer:\n'],
-    ['npmScopes не отображение', 'npmScopes: [a]\n'],
-    ['scope не отображение', 'npmScopes:\n  corp: x\n'],
-  ])('yarn 2+: %s — отказ', (_name, text) => {
+    ['an empty URL', 'npmRegistryServer:\n'],
+    ['npmScopes not a mapping', 'npmScopes: [a]\n'],
+    ['a scope not a mapping', 'npmScopes:\n  corp: x\n'],
+  ])('yarn 2+: %s is refused', (_name, text) => {
     TempDir.write(dir, { '.yarnrc.yml': text });
     expect(() => ReadRegistrySettings.read(dir, 'yarn-berry')).toThrow(InputUnreadableError);
   });

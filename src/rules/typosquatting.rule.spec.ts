@@ -5,7 +5,7 @@ import { RuleContextOf } from '../testing/rule-context-of';
 import { TempDir } from '../testing/temp-dir';
 import { TyposquattingRule } from './typosquatting.rule';
 
-const REASON = 'законный пакет команды, имя совпало с популярным случайно';
+const REASON = 'a legitimate team package, the name matched a popular one by chance';
 const POPULAR = PopularPackages.load(PopularPackages.BUILTIN);
 
 describe('EditDistance', () => {
@@ -21,7 +21,7 @@ describe('EditDistance', () => {
     expect(EditDistance.between(a, b, 5)).toBe(expected);
   });
 
-  it('ранний выход: больше предела — предел + 1', () => {
+  it('early exit: more than the limit gives the limit + 1', () => {
     expect(EditDistance.between('aaaaaaaa', 'bbbbbbbb', 2)).toBe(3);
     expect(EditDistance.between('a', 'abcdef', 2)).toBe(3);
   });
@@ -31,17 +31,17 @@ describe('SimilarName', () => {
   const similar = new SimilarName(POPULAR);
 
   it.each([
-    ['lodahs', 'расстояние правки 1 до «lodash»'],
-    ['expresss', 'расстояние правки 1 до «express»'],
-    ['cross_env', 'смешение разделителей или регистра с «cross-env»'],
-    ['Lodash', 'смешение разделителей или регистра с «lodash»'],
-    ['crossenv', 'смешение разделителей или регистра с «cross-env»'],
-    ['env-cross', 'перестановка частей имени «cross-env»'],
-    ['@babell/preset-env', 'подмена scope: «@babel/preset-env»'],
-    ['@types-x/node', 'подмена scope: «@types/node»'],
-    ['@typess/node', 'подмена scope: «@types/node»'],
-    ['@babell/anything', 'scope похож на популярный «@babel»'],
-    ['webpack-cIi', 'расстояние правки 1 до «webpack-cli»'],
+    ['lodahs', 'edit distance 1 to "lodash"'],
+    ['expresss', 'edit distance 1 to "express"'],
+    ['cross_env', 'mixed separators or case with "cross-env"'],
+    ['Lodash', 'mixed separators or case with "lodash"'],
+    ['crossenv', 'mixed separators or case with "cross-env"'],
+    ['env-cross', 'reordered name parts of "cross-env"'],
+    ['@babell/preset-env', 'scope substitution: "@babel/preset-env"'],
+    ['@types-x/node', 'scope substitution: "@types/node"'],
+    ['@typess/node', 'scope substitution: "@types/node"'],
+    ['@babell/anything', 'scope looks like the popular "@babel"'],
+    ['webpack-cIi', 'edit distance 1 to "webpack-cli"'],
   ])('%s — %s', (name, reason) => {
     expect(similar.reasons(name)).toContain(reason);
   });
@@ -58,25 +58,25 @@ describe('SimilarName', () => {
     'pg-types',
     'node-types',
     '@types/nodee',
-    // Перестановка внутри популярного scope — не подмена: в @babel публикует только Babel.
+    // Reordering inside a popular scope is not a substitution: only Babel publishes into @babel.
     '@babel/env-preset',
     '@aws-sdk/client-ses',
     '@angular-devkit/schematics-cli',
     'safer-buffer',
     'through',
     'trough',
-  ])('%s — не похоже (популярное само, короткое, далёкое или внутри популярного scope)', (name) => {
+  ])('%s does not look similar (popular itself, short, far or inside a popular scope)', (name) => {
     expect(similar.reasons(name)).toEqual([]);
   });
 
-  it('встроенный список не выродился', () => {
+  it('the built-in list did not degenerate', () => {
     expect(POPULAR.length).toBeGreaterThan(300);
     expect(new Set(POPULAR).size).toBe(POPULAR.length);
   });
 });
 
 describe('TyposquattingRule', () => {
-  it('похожее имя в дереве и в прямых зависимостях — нарушение с местом; допуск снимает; лишний допуск — устарело', () => {
+  it('a similar name in the tree and in direct dependencies is a violation with the place; an allowance lifts it; an extra allowance is stale', () => {
     const outcome = TyposquattingRule.run(
       RuleContextOf.make({
         lock: RuleContextOf.lock([
@@ -97,7 +97,7 @@ describe('TyposquattingRule', () => {
     expect(outcome.checked).toBe(4);
   });
 
-  it('свой список: пустой или битый — не прочитано (проверка против пустого списка зелёная всегда)', () => {
+  it('a custom list: an empty or broken one is not read (a check against an empty list is always green)', () => {
     const dir = TempDir.create({ 'popular.json': JSON.stringify({ names: [] }) });
     try {
       const outcome = TyposquattingRule.run(
@@ -113,8 +113,8 @@ describe('TyposquattingRule', () => {
   });
 });
 
-describe('TyposquattingRule: npm:-алиас', () => {
-  it('судится цель алиаса, а не ключ', () => {
+describe('TyposquattingRule: npm: alias', () => {
+  it('the alias target is judged, not the key', () => {
     const outcome = TyposquattingRule.run(
       RuleContextOf.make({
         manifests: [
