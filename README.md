@@ -336,6 +336,10 @@ forbidden case; lock files in `fixtures/` were written by the real managers from
 (`scripts/record-banned-package-fixtures.cjs`, `scripts/record-pnpm12-yaml.cjs`). `test:consumers` installs
 the packed package and its dev tools from the registry.
 
+## Security
+
+Report vulnerabilities privately, as described in [SECURITY.md](./SECURITY.md); please do not open a public issue for one.
+
 ## License
 
 [MIT](LICENSE) © 2026 Hoshino Tatsuya
